@@ -301,7 +301,7 @@ function WorkoutStudioContent() {
                 <button
                   type="button"
                   onClick={handleCompleteSet}
-                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-black text-xs font-extrabold hover:opacity-95 transition flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Selesai Set {currentSet}</span>

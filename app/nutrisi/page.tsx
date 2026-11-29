@@ -266,7 +266,7 @@ export default function NutrisiAiPage() {
               type="button"
               onClick={() => runFoodAnalysis(previewDataUrl || undefined, foodHint)}
               disabled={isAnalyzing}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-black text-xs font-extrabold flex items-center gap-2 hover:opacity-95 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center gap-2 transition cursor-pointer shadow-xs"
             >
               <Sparkles className="w-4 h-4" />
               <span>{isAnalyzing ? 'Menganalisis dengan AI...' : 'Analisis Sekarang'}</span>
@@ -367,7 +367,7 @@ export default function NutrisiAiPage() {
               <button
                 type="button"
                 onClick={handleAddResultToLog}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-black font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 hover:opacity-95 transition cursor-pointer"
+                className="w-full py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer shadow-xs"
               >
                 {addedToast ? (
                   <>

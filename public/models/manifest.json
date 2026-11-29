@@ -1,7 +1,11 @@
 {
   "model": "/models/trainer.glb",
-  "glbPlaced": false,
+  "glbPlaced": true,
   "fallback": "procedural-12-part-mannequin",
+  "modelsAvailable": [
+    { "id": "avatar_human", "name": "Karakter Manusia Realistis", "url": "/models/trainer.glb" },
+    { "id": "athlete", "name": "Karakter Atlet Gym Pro", "url": "/models/athlete.glb" }
+  ],
   "meshes": [
     "Mesh_Chest",
     "Mesh_BackLats",

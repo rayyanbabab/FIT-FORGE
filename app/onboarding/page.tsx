@@ -289,7 +289,7 @@ export default function OnboardingPage() {
 
           <button
             type="submit"
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#EF4444] via-[#F97316] to-[#F59E0B] text-black font-bold text-sm hover:opacity-95 transition flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
           >
             <span>Simpan Profil & Buka FitForge</span>
             <ArrowRight className="w-4 h-4" />

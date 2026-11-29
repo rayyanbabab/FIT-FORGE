@@ -128,23 +128,23 @@ export default function JadwalPage() {
       )}
 
       {/* SECTION 1: ALADHAN PRAYER TIMES + COUNTDOWN + CHECK-IN */}
-      <div className="rounded-3xl bg-[#161616] text-white border border-[#262626] p-6 shadow-card mb-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[#262626]">
+      <div className="rounded-3xl bg-white dark:bg-[#161616] text-[#111111] dark:text-white border border-[#E5E7EB] dark:border-[#262626] p-6 shadow-card mb-6 transition-colors">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[#E5E7EB] dark:border-[#262626]">
           <div>
             <div className="flex items-center gap-2 text-xs font-bold text-[#F59E0B]">
               <Clock className="w-4 h-4" />
               <span>JADWAL SHOLAT KEMENAG RI · {prayerSchedule.city.toUpperCase()}</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold mt-1">
+            <h2 className="text-2xl sm:text-3xl font-extrabold mt-1 text-[#111111] dark:text-white">
               Berikutnya: Sholat {nowDate ? `${nextPrayer.label} (${nextPrayer.timeStr} WIB)` : '...'}
             </h2>
-            <p className="text-xs text-neutral-400 mt-0.5">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
               {prayerSchedule.dateReadable} · {prayerSchedule.hijriReadable} · Ibadah selesai hari ini: {completedPrayersCount}/5
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[#0E0E0E] border border-[#262626] px-5 py-3 text-right">
-            <span className="text-[11px] text-neutral-400 block">Hitung Mundur Adzan</span>
+          <div className="rounded-2xl bg-[#F8F9FA] dark:bg-[#0E0E0E] border border-[#E5E7EB] dark:border-[#262626] px-5 py-3 text-right">
+            <span className="text-[11px] text-neutral-500 dark:text-neutral-400 block">Hitung Mundur Adzan</span>
             <span className="text-3xl sm:text-4xl font-extrabold text-[#F59E0B] tabular-nums">
               {nowDate ? `-${nextPrayer.formattedCountdown}` : '--:--:--'}
             </span>
@@ -163,13 +163,13 @@ export default function JadwalPage() {
                 key={key}
                 className={`rounded-2xl p-4 border transition flex flex-col justify-between ${
                   isNext
-                    ? 'bg-[#262626] border-[#F97316]'
-                    : 'bg-[#0E0E0E] border-[#262626]'
+                    ? 'bg-orange-50/70 dark:bg-[#262626] border-[#F97316]'
+                    : 'bg-[#F8F9FA] dark:bg-[#0E0E0E] border-[#E5E7EB] dark:border-[#262626]'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-bold text-white">
+                    <span className="text-sm font-bold text-[#111111] dark:text-white">
                       {PRAYER_LABELS[key]}
                     </span>
                     <button
@@ -183,7 +183,7 @@ export default function JadwalPage() {
                         })
                       }
                       className={`p-1.5 rounded-lg text-xs cursor-pointer ${
-                        notifEnabled ? 'bg-[#F97316]/20 text-[#F97316]' : 'bg-[#161616] text-neutral-500'
+                        notifEnabled ? 'bg-[#F97316]/20 text-[#F97316]' : 'bg-neutral-200 dark:bg-[#161616] text-neutral-500'
                       }`}
                       aria-label={`Toggle pengingat sholat ${PRAYER_LABELS[key]}`}
                     >
@@ -200,8 +200,8 @@ export default function JadwalPage() {
                   onClick={() => togglePrayerCompleted(key)}
                   className={`mt-4 w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                     done
-                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                      : 'bg-[#161616] hover:bg-[#262626] text-neutral-300 border border-[#333333]'
+                      ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/40'
+                      : 'bg-white hover:bg-neutral-100 dark:bg-[#161616] dark:hover:bg-[#262626] text-neutral-700 dark:text-neutral-300 border border-[#E5E7EB] dark:border-[#333333]'
                   }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -357,7 +357,7 @@ export default function JadwalPage() {
 
               <div className="w-full h-2.5 bg-neutral-200 dark:bg-[#262626] rounded-full overflow-hidden mb-3">
                 <div
-                  className="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all"
+                  className="h-full bg-sky-500 transition-all"
                   style={{
                     width: `${Math.min(100, (waterMl / profile.dailyWaterTargetMl) * 100)}%`,
                   }}
@@ -383,7 +383,7 @@ export default function JadwalPage() {
                 <button
                   type="button"
                   onClick={() => addWaterMl(250)}
-                  className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-black text-xs font-extrabold flex items-center gap-1 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center gap-1 transition cursor-pointer shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Minum 250ml</span>
@@ -404,7 +404,7 @@ export default function JadwalPage() {
             <button
               type="button"
               onClick={() => handleTestSilentNotification('hydration')}
-              className="py-3 px-3 rounded-xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-black text-xs font-extrabold transition cursor-pointer"
+              className="py-3 px-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold transition cursor-pointer shadow-xs"
             >
               Tes Notifikasi Air +250ml (Mode B)
             </button>
@@ -444,7 +444,7 @@ export default function JadwalPage() {
               <button
                 type="button"
                 onClick={handleStopWakeAlarm}
-                className="py-3.5 rounded-2xl bg-gradient-to-r from-[#EF4444] to-[#F97316] text-black font-extrabold text-sm cursor-pointer"
+                className="py-3.5 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm transition cursor-pointer shadow-xs"
               >
                 Matikan Alarm
               </button>

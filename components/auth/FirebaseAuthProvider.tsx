@@ -18,6 +18,7 @@ import {
   OperationType,
 } from '@/lib/firebase';
 import { ensureOrSyncUserDocument } from '@/lib/firestoreSync';
+import { fetchUserDataFromNeon } from '@/lib/neonSync';
 import { useFitForgeStore } from '@/store/useFitForgeStore';
 
 export function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
@@ -27,6 +28,19 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
   const hydrateRunsFromFirestore = useFitForgeStore((s) => s.hydrateRunsFromFirestore);
   const hydrateWorkoutsFromFirestore = useFitForgeStore((s) => s.hydrateWorkoutsFromFirestore);
   const hydrateNutritionFromFirestore = useFitForgeStore((s) => s.hydrateNutritionFromFirestore);
+  const hydrateFromNeon = useFitForgeStore((s) => s.hydrateFromNeon);
+  const isLocalVercelAuth = useFitForgeStore((s) => s.isLocalVercelAuth);
+  const profileId = useFitForgeStore((s) => s.profile.id);
+
+  useEffect(() => {
+    if (isLocalVercelAuth && profileId) {
+      void fetchUserDataFromNeon(profileId).then((data) => {
+        if (data) {
+          hydrateFromNeon(data);
+        }
+      });
+    }
+  }, [isLocalVercelAuth, profileId, hydrateFromNeon]);
 
   useEffect(() => {
     // Remove legacy dummy-data storage key if present
@@ -72,6 +86,12 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
 
       const uid = user.uid;
       setAuthSession(uid, user.email, user.displayName);
+
+      void fetchUserDataFromNeon(uid).then((neonData) => {
+        if (neonData) {
+          hydrateFromNeon(neonData);
+        }
+      });
 
       const userPath = `users/${uid}`;
       const userRef = doc(db, 'users', uid);

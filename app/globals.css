@@ -61,7 +61,7 @@
 
 @layer base {
   body {
-    background-color: var(--obsidian-900);
+    background-color: var(--canvas);
     color: var(--ink);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }

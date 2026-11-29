@@ -524,7 +524,7 @@ export default function RunTrackerPage() {
       )}
 
       {/* TOP HUD TELEMETRY (56-72px Tabular Numerals + Controls) */}
-      <div className="rounded-3xl bg-[#161616] text-white border border-[#262626] p-5 sm:p-7 shadow-card mb-6">
+      <div className="rounded-3xl bg-white dark:bg-[#161616] text-[#111111] dark:text-white border border-[#E5E7EB] dark:border-[#262626] p-5 sm:p-7 shadow-card mb-6 transition-colors">
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-6 items-center">
           {/* Primary Timer / Distance HUD */}
           <div className="col-span-2">
@@ -536,26 +536,26 @@ export default function RunTrackerPage() {
                 : 'RINGKASAN SESI TERPILIH'}
             </span>
             <div className="flex items-baseline gap-4 mt-1">
-              <span className="text-5xl sm:text-6xl font-extrabold tracking-tight tabular-nums text-white">
+              <span className="text-5xl sm:text-6xl font-extrabold tracking-tight tabular-nums text-[#111111] dark:text-white">
                 {displayDistKm}
                 <span className="text-xl font-bold text-[#F97316] ml-1">km</span>
               </span>
-              <span className="text-2xl sm:text-3xl font-bold tabular-nums text-neutral-300">
+              <span className="text-2xl sm:text-3xl font-bold tabular-nums text-neutral-600 dark:text-neutral-300">
                 {displayDur}
               </span>
             </div>
           </div>
 
           <div>
-            <p className="text-xs text-neutral-400">Pace Rata-Rata</p>
-            <p className="text-2xl sm:text-3xl font-bold text-white tabular-nums mt-0.5">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">Pace Rata-Rata</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#111111] dark:text-white tabular-nums mt-0.5">
               {displayAvgPace}
               <span className="text-xs text-neutral-400 font-normal"> /km</span>
             </p>
           </div>
 
           <div>
-            <p className="text-xs text-neutral-400">Kalori (MET × {profile.weightKg}kg)</p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">Kalori (MET × {profile.weightKg}kg)</p>
             <p className="text-2xl sm:text-3xl font-bold text-[#F59E0B] tabular-nums mt-0.5">
               {displayKcal}
               <span className="text-xs text-neutral-400 font-normal"> kkal</span>
@@ -563,34 +563,34 @@ export default function RunTrackerPage() {
           </div>
 
           <div>
-            <p className="text-xs text-neutral-400">Elevasi & Filter GPS</p>
-            <p className="text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums mt-0.5">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">Elevasi & Filter GPS</p>
+            <p className="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
               +{status === 'idle' ? selectedHistoryRun.elevationGainM : elevationGainM}m
             </p>
-            <p className="text-[11px] text-neutral-400 tabular-nums">
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
               Spike ditolak: {rejectedFixesCount} fix
             </p>
           </div>
         </div>
 
         {/* Action Control Bar */}
-        <div className="mt-6 pt-5 border-t border-[#262626] flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-6 pt-5 border-t border-[#E5E7EB] dark:border-[#262626] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             {status === 'idle' ? (
               <>
                 <button
                   type="button"
                   onClick={() => handleStartGpsRun(false)}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-black font-extrabold text-xs sm:text-sm flex items-center gap-2 hover:opacity-95 transition cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition cursor-pointer shadow-xs"
                 >
-                  <Play className="w-4 h-4 fill-black" />
+                  <Play className="w-4 h-4 fill-white" />
                   <span>Mulai Lari GPS Nyata</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleStartGpsRun(true)}
-                  className="px-4 py-2.5 rounded-xl bg-[#262626] hover:bg-[#333333] text-white font-semibold text-xs sm:text-sm flex items-center gap-2 transition cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-[#262626] dark:hover:bg-[#333333] border border-[#E5E7EB] dark:border-transparent text-neutral-900 dark:text-white font-semibold text-xs sm:text-sm flex items-center gap-2 transition cursor-pointer"
                 >
                   <Navigation className="w-4 h-4 text-[#F59E0B]" />
                   <span>Simulasi Rute (Desktop Test)</span>
@@ -600,7 +600,7 @@ export default function RunTrackerPage() {
                   <button
                     type="button"
                     onClick={() => deleteRunSession(selectedHistoryRun.id)}
-                    className="px-3.5 py-2.5 rounded-xl bg-[#262626] hover:bg-[#EF4444]/20 border border-[#333333] hover:border-[#EF4444] text-neutral-300 hover:text-[#EF4444] font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition cursor-pointer"
+                    className="px-3.5 py-2.5 rounded-xl bg-neutral-100 hover:bg-[#EF4444]/10 dark:bg-[#262626] dark:hover:bg-[#EF4444]/20 border border-[#E5E7EB] hover:border-[#EF4444] text-neutral-600 hover:text-[#EF4444] dark:text-neutral-300 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition cursor-pointer"
                     title="Hapus sesi lari yang sedang dipilih dari riwayat"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -849,7 +849,7 @@ export default function RunTrackerPage() {
             <a
               href={shareCardUrl}
               download="FitForge-Run-Card.png"
-              className="block w-full py-2.5 rounded-xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-black text-center text-xs font-extrabold"
+              className="block w-full py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-center text-xs font-bold transition shadow-xs"
             >
               Unduh Gambar PNG
             </a>

@@ -125,7 +125,7 @@ export default function PlanPosterPage() {
             style={{ fontFamily: 'var(--font-poster), sans-serif' }}
           >
             ULTIMATE{' '}
-            <span className="bg-gradient-to-r from-[#E11D2E] via-[#F97316] to-[#F59E0B] bg-clip-text text-transparent">
+            <span className="text-[#EA580C] dark:text-[#F97316]">
               WEEKLY WORKOUT
             </span>{' '}
             PLAN
