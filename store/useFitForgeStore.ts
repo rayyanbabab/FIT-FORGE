@@ -25,6 +25,15 @@ import {
   deleteWorkoutRecordFromFirestore,
   deleteNutritionLogFromFirestore,
 } from '@/lib/firestoreSync';
+import {
+  syncUserToNeon,
+  saveRunToNeon,
+  deleteRunFromNeon,
+  saveWorkoutToNeon,
+  deleteWorkoutFromNeon,
+  saveNutritionToNeon,
+  deleteNutritionFromNeon,
+} from '@/lib/neonSync';
 
 export interface ScheduleConfig {
   wakeAlarmEnabled: boolean;
@@ -46,6 +55,7 @@ export interface FitForgeState {
   guideDismissed: boolean;
 
   profile: UserProfile;
+  userRole: 'athlete' | 'coach' | 'admin';
   darkMode: boolean;
   planMode: 'gym' | 'home';
   selectedDayKey: DayKey;
@@ -84,6 +94,12 @@ export interface FitForgeState {
   hydrateRunsFromFirestore: (docs: Array<{ id: string; data: Record<string, unknown> }>) => void;
   hydrateWorkoutsFromFirestore: (docs: Array<{ id: string; data: Record<string, unknown> }>) => void;
   hydrateNutritionFromFirestore: (docs: Array<{ id: string; data: Record<string, unknown> }>) => void;
+  hydrateFromNeon: (data: {
+    user?: Record<string, unknown>;
+    runs?: RunSessionRecord[];
+    workouts?: WorkoutRecord[];
+    nutrition?: NutritionLogItem[];
+  }) => void;
 
   // User Actions
   updateProfile: (partial: Partial<UserProfile>) => void;
@@ -94,6 +110,7 @@ export interface FitForgeState {
   setPlanMode: (mode: 'gym' | 'home') => void;
   setSelectedDayKey: (day: DayKey) => void;
   setSelectedExerciseId: (id: string) => void;
+  setUserRole: (role: 'athlete' | 'coach' | 'admin') => void;
 
   addWaterMl: (amount: number) => void;
   setWaterMl: (amount: number) => void;
@@ -145,19 +162,40 @@ function recomputeWeeklyPerformance(
   return base;
 }
 
+function getEffectiveUserId(state: FitForgeState): string | null {
+  return state.firebaseUid || (state.isAuthenticated && state.profile?.id ? state.profile.id : null);
+}
+
 function syncUserToCloudIfAuthenticated(state: FitForgeState) {
-  if (!state.firebaseUid) return;
-  void ensureOrSyncUserDocument(state.firebaseUid, {
-    profile: state.profile,
-    onboardingComplete: state.hasCompletedOnboarding,
-    guideDismissed: state.guideDismissed,
-    planMode: state.planMode,
-    waterMl: state.waterMl,
-    streakDays: state.streakDays,
-    goldenRules: state.goldenRules,
-    prayersCompleted: state.prayersCompleted,
-    scheduleConfig: state.scheduleConfig,
-  });
+  const neonUid = getEffectiveUserId(state);
+  if (neonUid) {
+    void syncUserToNeon(neonUid, {
+      profile: state.profile,
+      userRole: state.userRole,
+      onboardingComplete: state.hasCompletedOnboarding,
+      guideDismissed: state.guideDismissed,
+      planMode: state.planMode,
+      waterMl: state.waterMl,
+      streakDays: state.streakDays,
+      goldenRules: state.goldenRules,
+      prayersCompleted: state.prayersCompleted,
+      scheduleConfig: state.scheduleConfig,
+    });
+  }
+
+  if (state.firebaseUid) {
+    void ensureOrSyncUserDocument(state.firebaseUid, {
+      profile: state.profile,
+      onboardingComplete: state.hasCompletedOnboarding,
+      guideDismissed: state.guideDismissed,
+      planMode: state.planMode,
+      waterMl: state.waterMl,
+      streakDays: state.streakDays,
+      goldenRules: state.goldenRules,
+      prayersCompleted: state.prayersCompleted,
+      scheduleConfig: state.scheduleConfig,
+    });
+  }
 }
 
 const DEFAULT_SCHEDULE_CONFIG: ScheduleConfig = {
@@ -188,7 +226,8 @@ export const useFitForgeStore = create<FitForgeState>()(
       guideDismissed: false,
 
       profile: INITIAL_ZERO_PROFILE,
-      darkMode: false,
+      userRole: 'athlete',
+      darkMode: true,
       planMode: 'gym',
       selectedDayKey: 'mon',
       selectedExerciseId: 'pushup',
@@ -468,6 +507,126 @@ export const useFitForgeStore = create<FitForgeState>()(
           };
         }),
 
+      hydrateFromNeon: (data) =>
+        set((state) => {
+          let nextProfile = { ...state.profile };
+          const nextGoldenRules = { ...state.goldenRules };
+          let nextPrayers = { ...state.prayersCompleted };
+          let nextSchedule = { ...state.scheduleConfig };
+          let onboardingComplete = state.hasCompletedOnboarding;
+          let guideDismissed = state.guideDismissed;
+          let planMode = state.planMode;
+          let waterMl = state.waterMl;
+          let streakDays = state.streakDays;
+          let nextUserRole = state.userRole;
+
+          if (data.user) {
+            const u = data.user;
+            if (u.role === 'athlete' || u.role === 'coach' || u.role === 'admin') {
+              nextUserRole = u.role;
+            }
+            const gr = (u.golden_rules as Record<string, boolean>) || {};
+            const pr = (u.prayers_completed as Record<string, boolean>) || {};
+            const sc = (u.schedule_config as Record<string, unknown>) || {};
+            onboardingComplete = Boolean(u.onboarding_complete);
+            guideDismissed = Boolean(u.guide_dismissed);
+            planMode = (u.plan_mode as 'gym' | 'home') || 'gym';
+            waterMl = typeof u.water_ml === 'number' ? u.water_ml : Number(u.water_ml) || 0;
+            streakDays = typeof u.streak_days === 'number' ? u.streak_days : Number(u.streak_days) || 0;
+
+            nextProfile = {
+              ...nextProfile,
+              displayName:
+                typeof u.display_name === 'string' && u.display_name
+                  ? u.display_name
+                  : nextProfile.displayName,
+              email:
+                typeof u.email === 'string' && u.email ? u.email : nextProfile.email,
+              weightKg: Number(u.weight_kg) || nextProfile.weightKg,
+              heightCm: Number(u.height_cm) || nextProfile.heightCm,
+              goal: (u.goal as UserProfile['goal']) || nextProfile.goal,
+              wakeTime: typeof u.wake_time === 'string' ? u.wake_time : nextProfile.wakeTime,
+              sleepTime: typeof u.sleep_time === 'string' ? u.sleep_time : nextProfile.sleepTime,
+              city: typeof u.city === 'string' ? u.city : nextProfile.city,
+              lat: Number(u.lat) || nextProfile.lat,
+              lng: Number(u.lng) || nextProfile.lng,
+              prayerMethod: Number(u.prayer_method) || nextProfile.prayerMethod,
+              dailyCalorieTarget:
+                Number(u.daily_calorie_target) || nextProfile.dailyCalorieTarget,
+              dailyProteinTargetG:
+                Number(u.daily_protein_target_g) || nextProfile.dailyProteinTargetG,
+              dailyWaterTargetMl:
+                Number(u.daily_water_target_ml) || nextProfile.dailyWaterTargetMl,
+            };
+
+            if (typeof gr.protein === 'boolean') nextGoldenRules.protein = gr.protein;
+            if (typeof gr.water === 'boolean') nextGoldenRules.water = gr.water;
+            if (typeof gr.sleep === 'boolean') nextGoldenRules.sleep = gr.sleep;
+            if (typeof gr.overload === 'boolean') nextGoldenRules.overload = gr.overload;
+            if (typeof gr.steps === 'boolean') nextGoldenRules.steps = gr.steps;
+
+            if (pr) {
+              nextPrayers = {
+                subuh: Boolean(pr.subuh),
+                dzuhur: Boolean(pr.dzuhur),
+                ashar: Boolean(pr.ashar),
+                maghrib: Boolean(pr.maghrib),
+                isya: Boolean(pr.isya),
+              };
+            }
+
+            if (sc) {
+              nextSchedule = {
+                ...nextSchedule,
+                wakeAlarmEnabled: Boolean(sc.wakeAlarmEnabled),
+                wakeAlarmTime:
+                  typeof sc.wakeAlarmTime === 'string'
+                    ? sc.wakeAlarmTime
+                    : nextSchedule.wakeAlarmTime,
+                hydrationEnabled:
+                  typeof sc.hydrationEnabled === 'boolean'
+                    ? sc.hydrationEnabled
+                    : nextSchedule.hydrationEnabled,
+                prayerToggles:
+                  (sc.prayerToggles as Record<PrayerKey, boolean>) ||
+                  nextSchedule.prayerToggles,
+              };
+            }
+          }
+
+          const nextRuns =
+            data.runs && data.runs.length > 0 ? data.runs : state.runSessions;
+          const nextWorkouts =
+            data.workouts && data.workouts.length > 0
+              ? data.workouts
+              : state.workouts;
+          const nextNutrition =
+            data.nutrition && data.nutrition.length > 0
+              ? data.nutrition
+              : state.nutritionLogs;
+
+          return {
+            profile: nextProfile,
+            userRole: nextUserRole,
+            goldenRules: nextGoldenRules,
+            prayersCompleted: nextPrayers,
+            scheduleConfig: nextSchedule,
+            hasCompletedOnboarding: onboardingComplete,
+            guideDismissed,
+            planMode,
+            waterMl,
+            streakDays,
+            runSessions: nextRuns,
+            workouts: nextWorkouts,
+            nutritionLogs: nextNutrition,
+            weeklyPerformance: recomputeWeeklyPerformance(
+              nextRuns,
+              nextWorkouts,
+              nextNutrition
+            ),
+          };
+        }),
+
       updateProfile: (partial) => {
         set((state) => ({ profile: { ...state.profile, ...partial } }));
         syncUserToCloudIfAuthenticated(get());
@@ -507,6 +666,10 @@ export const useFitForgeStore = create<FitForgeState>()(
       },
       setSelectedDayKey: (day) => set({ selectedDayKey: day }),
       setSelectedExerciseId: (id) => set({ selectedExerciseId: id }),
+      setUserRole: (role) => {
+        set({ userRole: role });
+        syncUserToCloudIfAuthenticated(get());
+      },
 
       addWaterMl: (amount) => {
         set((state) => {
@@ -571,7 +734,7 @@ export const useFitForgeStore = create<FitForgeState>()(
       },
 
       addRunSession: (session) => {
-        const uid = get().firebaseUid;
+        const uid = getEffectiveUserId(get());
         set((state) => {
           const nextRuns = [session, ...state.runSessions];
           return {
@@ -584,12 +747,15 @@ export const useFitForgeStore = create<FitForgeState>()(
           };
         });
         if (uid) {
-          void saveRunSessionToFirestore(uid, session);
+          if (get().firebaseUid) {
+            void saveRunSessionToFirestore(get().firebaseUid!, session);
+          }
+          void saveRunToNeon(uid, session);
         }
       },
 
       deleteRunSession: (id) => {
-        const uid = get().firebaseUid;
+        const uid = getEffectiveUserId(get());
         set((state) => {
           const nextRuns = state.runSessions.filter((r) => r.id !== id);
           return {
@@ -602,12 +768,15 @@ export const useFitForgeStore = create<FitForgeState>()(
           };
         });
         if (uid) {
-          void deleteRunSessionFromFirestore(uid, id);
+          if (get().firebaseUid) {
+            void deleteRunSessionFromFirestore(get().firebaseUid!, id);
+          }
+          void deleteRunFromNeon(uid, id);
         }
       },
 
       addWorkoutRecord: (workout) => {
-        const uid = get().firebaseUid;
+        const uid = getEffectiveUserId(get());
         set((state) => {
           const nextWorkouts = [workout, ...state.workouts];
           return {
@@ -621,13 +790,16 @@ export const useFitForgeStore = create<FitForgeState>()(
           };
         });
         if (uid) {
-          void saveWorkoutRecordToFirestore(uid, workout);
+          if (get().firebaseUid) {
+            void saveWorkoutRecordToFirestore(get().firebaseUid!, workout);
+          }
+          void saveWorkoutToNeon(uid, workout);
           syncUserToCloudIfAuthenticated(get());
         }
       },
 
       deleteWorkoutRecord: (id) => {
-        const uid = get().firebaseUid;
+        const uid = getEffectiveUserId(get());
         set((state) => {
           const nextWorkouts = state.workouts.filter((w) => w.id !== id);
           return {
@@ -640,12 +812,15 @@ export const useFitForgeStore = create<FitForgeState>()(
           };
         });
         if (uid) {
-          void deleteWorkoutRecordFromFirestore(uid, id);
+          if (get().firebaseUid) {
+            void deleteWorkoutRecordFromFirestore(get().firebaseUid!, id);
+          }
+          void deleteWorkoutFromNeon(uid, id);
         }
       },
 
       addNutritionLog: (log) => {
-        const uid = get().firebaseUid;
+        const uid = getEffectiveUserId(get());
         set((state) => {
           const nextMeals = [log, ...state.nutritionLogs];
           const totalProtein = nextMeals.reduce((acc, m) => acc + m.proteinG, 0);
@@ -666,13 +841,16 @@ export const useFitForgeStore = create<FitForgeState>()(
           };
         });
         if (uid) {
-          void saveNutritionLogToFirestore(uid, log);
+          if (get().firebaseUid) {
+            void saveNutritionLogToFirestore(get().firebaseUid!, log);
+          }
+          void saveNutritionToNeon(uid, log);
           syncUserToCloudIfAuthenticated(get());
         }
       },
 
       deleteNutritionLog: (id) => {
-        const uid = get().firebaseUid;
+        const uid = getEffectiveUserId(get());
         set((state) => {
           const nextMeals = state.nutritionLogs.filter((item) => item.id !== id);
           return {
@@ -685,7 +863,10 @@ export const useFitForgeStore = create<FitForgeState>()(
           };
         });
         if (uid) {
-          void deleteNutritionLogFromFirestore(uid, id);
+          if (get().firebaseUid) {
+            void deleteNutritionLogFromFirestore(get().firebaseUid!, id);
+          }
+          void deleteNutritionFromNeon(uid, id);
         }
       },
 

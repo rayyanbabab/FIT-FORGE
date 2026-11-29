@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { signInWithPopup, signOut } from 'firebase/auth';
 import {
@@ -14,6 +14,7 @@ import {
   LogOut,
   BookOpen,
   ShieldCheck,
+  Database,
 } from 'lucide-react';
 import { auth, googleProvider } from '@/lib/firebase';
 import { AppShell } from '@/components/layout/AppShell';
@@ -39,6 +40,34 @@ export default function PengaturanPage() {
   const [calorieTarget, setCalorieTarget] = useState(String(profile.dailyCalorieTarget));
   const [proteinTarget, setProteinTarget] = useState(String(profile.dailyProteinTargetG));
   const [savedBanner, setSavedBanner] = useState('');
+  const [neonStatus, setNeonStatus] = useState<{
+    loading: boolean;
+    connected: boolean;
+    database?: string;
+    latencyMs?: number;
+    error?: string;
+  }>({ loading: true, connected: false });
+
+  useEffect(() => {
+    fetch('/api/neon/health')
+      .then((res) => res.json())
+      .then((data) => {
+        setNeonStatus({
+          loading: false,
+          connected: Boolean(data.connected),
+          database: data.database,
+          latencyMs: data.latencyMs,
+          error: data.error,
+        });
+      })
+      .catch((err) => {
+        setNeonStatus({
+          loading: false,
+          connected: false,
+          error: err instanceof Error ? err.message : 'Koneksi gagal',
+        });
+      });
+  }, []);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,7 +213,7 @@ export default function PengaturanPage() {
 
           <button
             type="submit"
-            className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-black font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 hover:opacity-95 transition cursor-pointer"
+            className="px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition cursor-pointer shadow-xs"
           >
             <Save className="w-4 h-4" />
             <span>Simpan Perubahan ke Cloud</span>
@@ -192,6 +221,46 @@ export default function PengaturanPage() {
         </form>
 
         <div className="lg:col-span-4 space-y-5">
+          {/* Neon PostgreSQL Database Status Card */}
+          <div className="rounded-2xl bg-[#161616] text-white p-5 border border-[#262626] shadow-card space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#00E599]">
+                <Database className="w-4 h-4" />
+                <span>Database Neon PostgreSQL</span>
+              </div>
+              <span
+                className={`inline-block w-2.5 h-2.5 rounded-full ${
+                  neonStatus.connected ? 'bg-[#00E599] shadow-[0_0_8px_#00E599]' : 'bg-[#EF4444]'
+                }`}
+              />
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between text-neutral-400">
+                <span>Provider:</span>
+                <span className="text-white font-medium">Neon Serverless</span>
+              </div>
+              <div className="flex items-center justify-between text-neutral-400">
+                <span>Database:</span>
+                <span className="font-mono text-[#00E599] font-medium">{neonStatus.database || 'neondb'}</span>
+              </div>
+              <div className="flex items-center justify-between text-neutral-400">
+                <span>Region:</span>
+                <span className="text-white">AWS ap-southeast-1</span>
+              </div>
+              <div className="flex items-center justify-between text-neutral-400">
+                <span>Status:</span>
+                <span className={neonStatus.connected ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                  {neonStatus.loading
+                    ? 'Memeriksa...'
+                    : neonStatus.connected
+                    ? `✓ Terhubung (${neonStatus.latencyMs}ms)`
+                    : 'Terputus'}
+                </span>
+              </div>
+            </div>
+          </div>
+
           {/* Google Account & Firestore Status Card */}
           <div className="rounded-2xl bg-[#161616] text-white p-5 border border-[#262626] shadow-card space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-[#F59E0B]">
@@ -227,7 +296,7 @@ export default function PengaturanPage() {
                 <button
                   type="button"
                   onClick={handleGoogleLogin}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#EF4444] via-[#F97316] to-[#F59E0B] text-black text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer shadow-xs"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>Masuk dengan Google</span>

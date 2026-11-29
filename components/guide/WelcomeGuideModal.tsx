@@ -105,23 +105,23 @@ export function WelcomeGuideModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="fitforge-guide-title"
     >
-      <div className="w-full max-w-2xl rounded-3xl bg-[#141414] border border-[#262626] text-white shadow-2xl overflow-hidden">
+      <div className="w-full max-w-2xl rounded-3xl bg-white dark:bg-[#141414] border border-[#E5E7EB] dark:border-[#262626] text-[#111111] dark:text-white shadow-2xl overflow-hidden transition-colors">
         {/* Top Header */}
-        <div className="px-6 py-4 bg-[#0E0E0E] border-b border-[#262626] flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#F8F9FA] dark:bg-[#0E0E0E] border-b border-[#E5E7EB] dark:border-[#262626] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#F97316] to-[#F59E0B] text-black flex items-center justify-center font-black">
+            <div className="w-8 h-8 rounded-xl bg-[#EA580C] text-white flex items-center justify-center font-black">
               <BookOpen className="w-4 h-4 stroke-[2.5]" />
             </div>
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-[#F59E0B] block">
                 Panduan Pengguna FitForge
               </span>
-              <span className="text-[11px] text-neutral-400">
+              <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                 {isAuthenticated
                   ? `Terhubung sebagai ${profile.displayName} (${profile.email || 'Akun Google'})`
                   : 'Mode Pratinjau · Login dengan Google untuk menyimpan ke Cloud'}
@@ -132,7 +132,7 @@ export function WelcomeGuideModal() {
           <button
             type="button"
             onClick={dismissGuide}
-            className="p-1.5 rounded-xl bg-[#1E1E1E] hover:bg-[#2A2A2A] text-neutral-400 hover:text-white transition cursor-pointer"
+            className="p-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-[#1E1E1E] dark:hover:bg-[#2A2A2A] text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white transition cursor-pointer"
             aria-label="Tutup panduan"
           >
             <X className="w-4 h-4" />
@@ -148,10 +148,10 @@ export function WelcomeGuideModal() {
               onClick={() => setStepIdx(idx)}
               className={`h-1.5 rounded-full transition-all cursor-pointer ${
                 idx === stepIdx
-                  ? 'w-10 bg-gradient-to-r from-[#EF4444] via-[#F97316] to-[#F59E0B]'
+                  ? 'w-10 bg-[#EA580C] dark:bg-[#F97316]'
                   : idx < stepIdx
-                  ? 'w-5 bg-[#F59E0B]/50'
-                  : 'w-5 bg-[#262626]'
+                  ? 'w-5 bg-[#EA580C]/50'
+                  : 'w-5 bg-[#E5E7EB] dark:bg-[#262626]'
               }`}
               aria-label={`Langkah panduan ${idx + 1}`}
             />
@@ -160,34 +160,34 @@ export function WelcomeGuideModal() {
 
         {/* Step Body */}
         <div className="p-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#1F1F1F] border border-[#2E2E2E] text-[#F59E0B] text-xs font-semibold mb-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-orange-50 dark:bg-[#1F1F1F] border border-orange-200 dark:border-[#2E2E2E] text-[#D97706] dark:text-[#F59E0B] text-xs font-semibold mb-3">
             <StepIcon className="w-3.5 h-3.5" />
             <span>{currentStep.badge}</span>
           </div>
 
-          <h2 id="fitforge-guide-title" className="text-xl sm:text-2xl font-extrabold text-white mb-2">
+          <h2 id="fitforge-guide-title" className="text-xl sm:text-2xl font-extrabold text-[#111111] dark:text-white mb-2">
             {currentStep.title}
           </h2>
-          <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed mb-5">
+          <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed mb-5">
             {currentStep.description}
           </p>
 
-          <div className="rounded-2xl bg-[#0E0E0E] border border-[#262626] p-4 space-y-2.5 mb-5">
+          <div className="rounded-2xl bg-[#F8F9FA] dark:bg-[#0E0E0E] border border-[#E5E7EB] dark:border-[#262626] p-4 space-y-2.5 mb-5">
             {currentStep.bullets.map((b, i) => (
-              <div key={i} className="flex items-start gap-2.5 text-xs sm:text-sm text-neutral-200">
+              <div key={i} className="flex items-start gap-2.5 text-xs sm:text-sm text-neutral-700 dark:text-neutral-200">
                 <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
                 <span>{b}</span>
               </div>
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#262626]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E5E7EB] dark:border-[#262626]">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={stepIdx === 0}
                 onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#1E1E1E] hover:bg-[#2A2A2A] disabled:opacity-40 text-xs font-semibold text-white transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-[#1E1E1E] dark:hover:bg-[#2A2A2A] disabled:opacity-40 text-xs font-semibold text-neutral-800 dark:text-white transition cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>Sebelumnya</span>
@@ -197,7 +197,7 @@ export function WelcomeGuideModal() {
                 <button
                   type="button"
                   onClick={() => setStepIdx((i) => Math.min(GUIDE_STEPS.length - 1, i + 1))}
-                  className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#262626] hover:bg-[#333333] text-xs font-bold text-white transition cursor-pointer"
+                  className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#111111] hover:bg-neutral-800 dark:bg-[#262626] dark:hover:bg-[#333333] text-xs font-bold text-white transition cursor-pointer"
                 >
                   <span>Langkah Berikutnya</span>
                   <ChevronRight className="w-4 h-4" />
@@ -209,7 +209,7 @@ export function WelcomeGuideModal() {
               <Link
                 href={currentStep.ctaHref}
                 onClick={dismissGuide}
-                className="px-3.5 py-2 rounded-xl border border-[#333333] hover:border-[#F97316] text-xs font-semibold text-neutral-200 hover:text-white transition"
+                className="px-3.5 py-2 rounded-xl border border-neutral-300 dark:border-[#333333] hover:border-[#F97316] text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:text-black dark:hover:text-white transition"
               >
                 {currentStep.ctaLabel} →
               </Link>
@@ -217,7 +217,7 @@ export function WelcomeGuideModal() {
               <button
                 type="button"
                 onClick={dismissGuide}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#EF4444] via-[#F97316] to-[#F59E0B] text-black text-xs font-extrabold hover:opacity-95 transition cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold transition cursor-pointer shadow-xs"
               >
                 Mengerti & Mulai Gunakan
               </button>

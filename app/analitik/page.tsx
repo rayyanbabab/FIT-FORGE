@@ -47,12 +47,12 @@ export default function AnalitikPage() {
     >
       {/* 4 Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="rounded-2xl bg-[#161616] text-white p-5 border border-[#262626] shadow-card">
-          <div className="flex items-center justify-between text-xs text-neutral-400">
+        <div className="rounded-2xl bg-white dark:bg-[#161616] text-[#111111] dark:text-white p-5 border border-[#E5E7EB] dark:border-[#262626] shadow-card">
+          <div className="flex items-center justify-between text-xs text-[#6B7280] dark:text-neutral-400">
             <span>Total Jarak Lari Tercatat</span>
             <TrendingUp className="w-4 h-4 text-[#F59E0B]" />
           </div>
-          <p className="text-3xl font-extrabold text-white tabular-nums mt-2">
+          <p className="text-3xl font-extrabold text-[#111111] dark:text-white tabular-nums mt-2">
             {totalRunKm.toFixed(1)} km
           </p>
           <p className="text-xs text-emerald-400 font-semibold mt-1">

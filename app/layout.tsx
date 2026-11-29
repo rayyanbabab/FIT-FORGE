@@ -23,7 +23,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'FitForge — AI Fitness, 3D Workout & GPS Run Tracker',
+  title: 'FitForge - AI Fitness, 3D Workout & GPS Run Tracker',
   description:
     'Platform kebugaran terpadu dengan Studio Latihan 3D, Pelacak Lari GPS (Kalman & Haversine), Analisis Nutrisi AI kuliner Indonesia, Poster Rencana Latihan Mingguan, serta Jadwal Sholat & Hidrasi.',
   appleWebApp: {
@@ -36,14 +36,14 @@ export const metadata: Metadata = {
     apple: '/icon.svg',
   },
   openGraph: {
-    title: 'FitForge — AI Fitness, 3D Workout & GPS Run Tracker',
+    title: 'FitForge - AI Fitness, 3D Workout & GPS Run Tracker',
     description:
       'Platform kebugaran terpadu dengan Studio Latihan 3D, Pelacak Lari GPS (Kalman & Haversine), Analisis Nutrisi AI kuliner Indonesia, Poster Rencana Latihan Mingguan, serta Jadwal Sholat & Hidrasi.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'FitForge — AI Fitness, 3D Workout & GPS Run Tracker',
+    title: 'FitForge - AI Fitness, 3D Workout & GPS Run Tracker',
     description:
       'Platform kebugaran terpadu dengan Studio Latihan 3D, Pelacak Lari GPS (Kalman & Haversine), Analisis Nutrisi AI kuliner Indonesia, Poster Rencana Latihan Mingguan, serta Jadwal Sholat & Hidrasi.',
   },
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={`${plusJakarta.variable} ${bebasNeue.variable}`}>
+    <html lang="id" className={`dark ${plusJakarta.variable} ${bebasNeue.variable}`}>
       <body
         suppressHydrationWarning
         className="font-sans antialiased selection:bg-[#F97316] selection:text-black"

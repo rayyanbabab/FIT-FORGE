@@ -16,6 +16,12 @@ import {
   Utensils,
   ArrowUpRight,
   Trash2,
+  Shield,
+  Activity,
+  Layers,
+  ChevronRight,
+  Maximize2,
+  Sparkles,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -33,6 +39,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { useFitForgeStore } from '@/store/useFitForgeStore';
 import { getExercisesForDay, GOLDEN_RULES, WEEKLY_PLAN } from '@/data/weeklyPlan';
 import { MUSCLE_LABELS_ID } from '@/data/exerciseClipMap';
+import { Athlete3DMannequin } from '@/components/dashboard/Athlete3DMannequin';
 import {
   DEFAULT_PRAYER_SCHEDULE,
   fetchPrayerTimes,
@@ -45,6 +52,7 @@ type ChartMetric = 'runKm' | 'caloriesBurned' | 'workoutVolumeKg';
 export default function DashboardPage() {
   const router = useRouter();
   const {
+    userRole,
     profile,
     planMode,
     selectedDayKey,
@@ -82,6 +90,15 @@ export default function DashboardPage() {
 
   const nextPrayer = getNextPrayerCountdown(prayerSchedule, nowDate || new Date(0));
 
+  // Time-aware greeting
+  const getGreeting = () => {
+    const hour = (nowDate || new Date()).getHours();
+    if (hour >= 4 && hour < 11) return 'Selamat Pagi';
+    if (hour >= 11 && hour < 15) return 'Selamat Siang';
+    if (hour >= 15 && hour < 18) return 'Selamat Sore';
+    return 'Selamat Malam';
+  };
+
   // KPI calculations
   const totalRunKmWeek = weeklyPerformance.reduce((acc, item) => acc + item.runKm, 0);
   const totalVolumeWeek = weeklyPerformance.reduce((acc, item) => acc + item.workoutVolumeKg, 0);
@@ -98,10 +115,30 @@ export default function DashboardPage() {
   const currentDayPlan = WEEKLY_PLAN.find((d) => d.key === selectedDayKey) || WEEKLY_PLAN[0];
 
   const macroData = [
-    { name: 'Protein', grams: totalProteinToday, color: '#F97316', pct: totalCaloriesToday > 0 ? Math.round((totalProteinToday * 4 / totalCaloriesToday) * 100) : 0 },
-    { name: 'Karbohidrat', grams: totalCarbsToday, color: '#F59E0B', pct: totalCaloriesToday > 0 ? Math.round((totalCarbsToday * 4 / totalCaloriesToday) * 100) : 0 },
-    { name: 'Lemak', grams: totalFatToday, color: '#3B82F6', pct: totalCaloriesToday > 0 ? Math.round((totalFatToday * 9 / totalCaloriesToday) * 100) : 0 },
-    { name: 'Serat', grams: totalFiberToday, color: '#10B981', pct: totalCaloriesToday > 0 ? Math.min(100, Math.round((totalFiberToday * 2 / totalCaloriesToday) * 100)) : 0 },
+    {
+      name: 'Protein',
+      grams: totalProteinToday,
+      color: '#F97316',
+      pct: totalCaloriesToday > 0 ? Math.round(((totalProteinToday * 4) / totalCaloriesToday) * 100) : 0,
+    },
+    {
+      name: 'Karbohidrat',
+      grams: totalCarbsToday,
+      color: '#F59E0B',
+      pct: totalCaloriesToday > 0 ? Math.round(((totalCarbsToday * 4) / totalCaloriesToday) * 100) : 0,
+    },
+    {
+      name: 'Lemak',
+      grams: totalFatToday,
+      color: '#3B82F6',
+      pct: totalCaloriesToday > 0 ? Math.round(((totalFatToday * 9) / totalCaloriesToday) * 100) : 0,
+    },
+    {
+      name: 'Serat',
+      grams: totalFiberToday,
+      color: '#10B981',
+      pct: totalCaloriesToday > 0 ? Math.min(100, Math.round(((totalFiberToday * 2) / totalCaloriesToday) * 100)) : 0,
+    },
   ];
 
   const metricLabelMap: Record<ChartMetric, { label: string; unit: string }> = {
@@ -112,28 +149,62 @@ export default function DashboardPage() {
 
   return (
     <AppShell
-      title={`Selamat Pagi, ${profile.displayName}`}
+      title={`${getGreeting()}, ${profile.displayName}`}
       subtitle={`Ringkasan Performa Mingguan · ${profile.city} · Target: ${profile.goal}`}
       ctaLabel="Mulai Latihan Hari Ini"
       ctaHref={`/workout?exercise=${todayExercises[0]?.id || 'pushup'}`}
     >
-      {/* ROW 1 — 4 KPI CARDS (Matches ref-1 Quantro: Card 1 is DARK HERO #161616) */}
+      {/* STATUS BAR: ROLE BADGE + NEON CLOUD STATUS */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 p-3 rounded-2xl bg-white dark:bg-[#161618] border border-[#E5E7EB] dark:border-[#27272A] text-xs shadow-xs">
+        <div className="flex items-center gap-2">
+          <Link
+            href="/roles"
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#F4F4F5] dark:bg-[#222226] hover:bg-neutral-200 dark:hover:bg-[#2c2c33] border border-[#E4E4E7] dark:border-[#33333a] text-neutral-700 dark:text-neutral-300 transition"
+          >
+            <Shield className="w-3.5 h-3.5 text-[#F59E0B]" />
+            <span>
+              Peran: <strong className="text-[#111111] dark:text-white uppercase">{userRole}</strong>
+            </span>
+            <span className="text-neutral-400 dark:text-neutral-500 text-[11px]">Kelola →</span>
+          </Link>
+          <span className="text-neutral-300 dark:text-neutral-600 hidden sm:inline">|</span>
+          <span className="text-neutral-600 dark:text-neutral-400 hidden sm:inline">
+            Mode Latihan: <strong className="text-[#111111] dark:text-white uppercase">{planMode}</strong>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>Neon DB Terhubung</span>
+          </div>
+          <Link
+            href="/workout"
+            className="hidden md:inline-flex items-center gap-1 font-semibold text-[#F97316] hover:underline"
+          >
+            <span>Studio 3D Penuh</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </div>
+
+      {/* ROW 1: 4 KPI CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-        {/* KPI 1: HERO DARK CARD (#161616) — Jarak Lari Mingguan */}
-        <div className="rounded-2xl bg-[#161616] text-white p-5 border border-[#262626] shadow-card flex flex-col justify-between">
+        {/* KPI 1: Jarak Lari Mingguan */}
+        <div className="rounded-2xl bg-white dark:bg-[#161618] p-5 border border-[#E5E7EB] dark:border-[#27272A] shadow-card flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-[#262626] flex items-center justify-center">
-              <MapPin className="w-4 h-4 text-[#F59E0B]" />
+            <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] dark:bg-[#262626] flex items-center justify-center">
+              <MapPin className="w-4 h-4 text-[#B45309] dark:text-[#F59E0B]" />
             </div>
-            <span className="text-xs font-semibold text-emerald-400 tabular-nums">
+            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {totalRunKmWeek > 0 ? `${runSessions.length} sesi aktif` : '0.0 km minggu ini'}
             </span>
           </div>
 
           <div className="my-3">
-            <p className="text-xs font-medium text-neutral-400">Jarak Lari Mingguan</p>
+            <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Jarak Lari Mingguan</p>
             <div className="flex items-baseline justify-between gap-2 mt-1">
-              <p className="text-[32px] leading-[38px] font-bold tracking-tight tabular-nums text-white">
+              <p className="text-[32px] leading-[38px] font-bold tracking-tight tabular-nums text-[#111111] dark:text-white">
                 {totalRunKmWeek.toFixed(1)} <span className="text-base font-semibold text-neutral-400">km</span>
               </p>
               {/* Amber SVG Sparkline */}
@@ -150,7 +221,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-[#262626] text-xs text-neutral-400">
+          <div className="flex items-center justify-between pt-2 border-t border-[#E5E7EB] dark:border-[#27272A] text-xs text-neutral-500 dark:text-neutral-400">
             <span>{runSessions.length} sesi tercatat</span>
             <Link href="/run" className="text-[#F59E0B] font-semibold hover:underline">
               Lacak GPS →
@@ -159,24 +230,24 @@ export default function DashboardPage() {
         </div>
 
         {/* KPI 2: Latihan Selesai (Sesi + Volume) */}
-        <div className="rounded-2xl bg-white dark:bg-[#161616] p-5 border border-[#EFEFEF] dark:border-[#262626] shadow-card flex flex-col justify-between">
+        <div className="rounded-2xl bg-white dark:bg-[#161618] p-5 border border-[#E5E7EB] dark:border-[#27272A] shadow-card flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] dark:bg-[#262626] flex items-center justify-center">
               <Dumbbell className="w-4 h-4 text-[#B45309] dark:text-[#F59E0B]" />
             </div>
-            <span className="text-xs font-semibold text-[#047857] dark:text-emerald-400 tabular-nums">
+            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {totalVolumeWeek > 0 ? `${totalVolumeWeek.toLocaleString('id-ID')} kg` : '0 kg volume'}
             </span>
           </div>
 
           <div className="my-3">
-            <p className="text-xs font-medium text-[#6B7280] dark:text-neutral-400">
+            <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
               Latihan Selesai & Volume
             </p>
             <div className="flex items-baseline justify-between gap-2 mt-1">
               <p className="text-[32px] leading-[38px] font-bold tracking-tight tabular-nums text-[#111111] dark:text-white">
                 {workouts.length}{' '}
-                <span className="text-sm font-semibold text-[#6B7280] dark:text-neutral-400">
+                <span className="text-sm font-semibold text-neutral-400">
                   sesi · {(totalVolumeWeek / 1000).toFixed(1)}t
                 </span>
               </p>
@@ -192,7 +263,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-[#EFEFEF] dark:border-[#262626] text-xs text-[#6B7280] dark:text-neutral-400">
+          <div className="flex items-center justify-between pt-2 border-t border-[#E5E7EB] dark:border-[#27272A] text-xs text-neutral-500 dark:text-neutral-400">
             <span>Total beban: {totalVolumeWeek.toLocaleString('id-ID')} kg</span>
             <Link href="/workout" className="text-[#F97316] font-semibold hover:underline">
               Studio 3D →
@@ -201,31 +272,31 @@ export default function DashboardPage() {
         </div>
 
         {/* KPI 3: Kalori & Protein Hari Ini */}
-        <div className="rounded-2xl bg-white dark:bg-[#161616] p-5 border border-[#EFEFEF] dark:border-[#262626] shadow-card flex flex-col justify-between">
+        <div className="rounded-2xl bg-white dark:bg-[#161618] p-5 border border-[#E5E7EB] dark:border-[#27272A] shadow-card flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <div className="w-9 h-9 rounded-xl bg-[#FFE4E6] dark:bg-[#262626] flex items-center justify-center">
               <Flame className="w-4 h-4 text-[#BE123C] dark:text-[#EF4444]" />
             </div>
-            <span className="text-xs font-semibold text-[#047857] dark:text-emerald-400 tabular-nums">
+            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {Math.round((totalProteinToday / profile.dailyProteinTargetG) * 100)}% target protein
             </span>
           </div>
 
           <div className="my-3">
-            <p className="text-xs font-medium text-[#6B7280] dark:text-neutral-400">
+            <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
               Kalori & Protein Hari Ini
             </p>
             <div className="flex items-baseline justify-between gap-2 mt-1">
               <p className="text-[32px] leading-[38px] font-bold tracking-tight tabular-nums text-[#111111] dark:text-white">
                 {totalProteinToday}g{' '}
-                <span className="text-sm font-semibold text-[#6B7280] dark:text-neutral-400">
+                <span className="text-sm font-semibold text-neutral-400">
                   / {totalCaloriesToday} kkal
                 </span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-[#EFEFEF] dark:border-[#262626] text-xs text-[#6B7280] dark:text-neutral-400">
+          <div className="flex items-center justify-between pt-2 border-t border-[#E5E7EB] dark:border-[#27272A] text-xs text-neutral-500 dark:text-neutral-400">
             <span>Target: {profile.dailyProteinTargetG}g protein</span>
             <Link href="/nutrisi" className="text-[#F97316] font-semibold hover:underline">
               Scan AI →
@@ -234,7 +305,7 @@ export default function DashboardPage() {
         </div>
 
         {/* KPI 4: Hidrasi & Skor Pemulihan */}
-        <div className="rounded-2xl bg-white dark:bg-[#161616] p-5 border border-[#EFEFEF] dark:border-[#262626] shadow-card flex flex-col justify-between">
+        <div className="rounded-2xl bg-white dark:bg-[#161618] p-5 border border-[#E5E7EB] dark:border-[#27272A] shadow-card flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <div className="w-9 h-9 rounded-xl bg-[#E0F2FE] dark:bg-[#262626] flex items-center justify-center">
               <Droplets className="w-4 h-4 text-[#0369A1] dark:text-sky-400" />
@@ -245,13 +316,13 @@ export default function DashboardPage() {
           </div>
 
           <div className="my-3">
-            <p className="text-xs font-medium text-[#6B7280] dark:text-neutral-400">
+            <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
               Hidrasi & Skor Pemulihan
             </p>
             <div className="flex items-baseline justify-between gap-2 mt-1">
               <p className="text-[32px] leading-[38px] font-bold tracking-tight tabular-nums text-[#111111] dark:text-white">
                 {(waterMl / 1000).toFixed(2)}L{' '}
-                <span className="text-sm font-semibold text-[#6B7280] dark:text-neutral-400">
+                <span className="text-sm font-semibold text-neutral-400">
                   / {(profile.dailyWaterTargetMl / 1000).toFixed(1)}L
                 </span>
               </p>
@@ -265,7 +336,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-[#EFEFEF] dark:border-[#262626] text-xs text-[#6B7280] dark:text-neutral-400">
+          <div className="flex items-center justify-between pt-2 border-t border-[#E5E7EB] dark:border-[#27272A] text-xs text-neutral-500 dark:text-neutral-400">
             <span>Tidur: {useFitForgeStore.getState().sleepHoursToday} jam</span>
             <Link href="/jadwal" className="text-[#F97316] font-semibold hover:underline">
               Jadwal →
@@ -274,130 +345,155 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* ROW 2 — (65%) WEEKLY PERFORMANCE OVERVIEW + (35%) DONUT MAKRO */}
+      {/* ROW 2: (5 cols) 3D ANATOMICAL ATHLETE MANNEQUIN + (7 cols) WEEKLY PERFORMANCE OVERVIEW */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
-        {/* 65% Area Spline Chart (8 cols on 12-col grid) */}
-        <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#161616] p-5 border border-[#EFEFEF] dark:border-[#262626] shadow-card">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-            <div>
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-[#F97316]" />
-                <h2 className="text-sm font-semibold text-[#111111] dark:text-white">
-                  Weekly Performance Overview
-                </h2>
-              </div>
-              <p className="text-xs text-[#6B7280] dark:text-neutral-400 mt-0.5">
-                Tren harian {metricLabelMap[chartMetric].label.toLowerCase()} dalam 7 hari terakhir
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Interactive Segmented Toggle: Jarak Lari | Kalori Terbakar | Volume Latihan */}
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F8F9FA] dark:bg-[#0E0E0E] border border-[#EFEFEF] dark:border-[#262626]">
-                {(
-                  [
-                    { key: 'runKm', label: 'Jarak Lari' },
-                    { key: 'caloriesBurned', label: 'Kalori Terbakar' },
-                    { key: 'workoutVolumeKg', label: 'Volume Latihan' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setChartMetric(tab.key)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
-                      chartMetric === tab.key
-                        ? 'bg-[#161616] text-white dark:bg-[#262626] shadow-xs'
-                        : 'text-[#6B7280] hover:text-[#111111] dark:text-neutral-400 dark:hover:text-white'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              <select
-                aria-label="Pilih rentang waktu grafik"
-                value={periodRange}
-                onChange={(e) => setPeriodRange(e.target.value as 'week' | 'month')}
-                className="px-2.5 py-1.5 rounded-xl bg-[#F8F9FA] dark:bg-[#0E0E0E] border border-[#EFEFEF] dark:border-[#262626] text-xs font-medium text-[#111111] dark:text-white"
-              >
-                <option value="week">Minggu ini</option>
-                <option value="month">Bulan ini</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={weeklyPerformance} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="fitforgeOrangeGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#F97316" stopOpacity={0.38} />
-                    <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" opacity={0.35} />
-                <XAxis
-                  dataKey="day"
-                  tick={{ fontSize: 12, fill: '#6B7280' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: '#6B7280' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#161616',
-                    borderColor: '#262626',
-                    borderRadius: '12px',
-                    color: '#FFFFFF',
-                    fontSize: '12px',
-                    boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
-                  }}
-                  formatter={(value: unknown) => [
-                    `${Number(value).toLocaleString('id-ID')} ${metricLabelMap[chartMetric].unit}`,
-                    metricLabelMap[chartMetric].label,
-                  ]}
-                />
-                <Area
-                  type="monotone"
-                  dataKey={chartMetric}
-                  stroke="#F97316"
-                  strokeWidth={3}
-                  fillOpacity={1}
-                  fill="url(#fitforgeOrangeGrad)"
-                  activeDot={{ r: 6, fill: '#F59E0B', stroke: '#161616', strokeWidth: 2 }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+        {/* Left Column: Interactive 3D Mannequin Card (5 cols) */}
+        <div className="lg:col-span-5 flex flex-col">
+          <Athlete3DMannequin
+            dayName={currentDayPlan.dayNameId}
+            splitTitle={currentDayPlan.titleEn}
+            primaryMuscles={currentDayPlan.primaryMuscles}
+            secondaryMuscles={currentDayPlan.secondaryMuscles}
+            readinessScore={Math.min(98, Math.max(70, recoveryScore + 25))}
+          />
         </div>
 
-        {/* 35% Donut Makro (4 cols on 12-col grid) */}
-        <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-[#161616] p-5 border border-[#EFEFEF] dark:border-[#262626] shadow-card flex flex-col justify-between">
+        {/* Right Column: Weekly Performance Area Chart (7 cols) */}
+        <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#161618] p-5 border border-[#E5E7EB] dark:border-[#27272A] shadow-card flex flex-col justify-between">
+          <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-[#F97316]" />
+                  <h2 className="text-sm font-semibold text-[#111111] dark:text-white">
+                    Tren Performa 7 Hari
+                  </h2>
+                </div>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                  Visualisasi metrik harian {metricLabelMap[chartMetric].label.toLowerCase()}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Segmented Toggle */}
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F4F4F5] dark:bg-[#0E0E10] border border-[#E5E7EB] dark:border-[#27272A]">
+                  {(
+                    [
+                      { key: 'runKm', label: 'Lari' },
+                      { key: 'caloriesBurned', label: 'Kalori' },
+                      { key: 'workoutVolumeKg', label: 'Beban kg' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setChartMetric(tab.key)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
+                        chartMetric === tab.key
+                          ? 'bg-white dark:bg-[#27272A] text-[#111111] dark:text-white shadow-xs'
+                          : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  aria-label="Pilih rentang waktu grafik"
+                  value={periodRange}
+                  onChange={(e) => setPeriodRange(e.target.value as 'week' | 'month')}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#F4F4F5] dark:bg-[#0E0E10] border border-[#E5E7EB] dark:border-[#27272A] text-xs font-medium text-[#111111] dark:text-white"
+                >
+                  <option value="week">Minggu ini</option>
+                  <option value="month">Bulan ini</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="h-64 sm:h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={weeklyPerformance} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="fitforgeOrangeGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#F97316" stopOpacity={0.45} />
+                      <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.03} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#94A3B8" opacity={0.15} />
+                  <XAxis
+                    dataKey="day"
+                    tick={{ fontSize: 12, fill: '#6B7280' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: '#6B7280' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#161618',
+                      borderColor: '#27272A',
+                      borderRadius: '12px',
+                      color: '#FFFFFF',
+                      fontSize: '12px',
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
+                    }}
+                    formatter={(value: unknown) => [
+                      `${Number(value).toLocaleString('id-ID')} ${metricLabelMap[chartMetric].unit}`,
+                      metricLabelMap[chartMetric].label,
+                    ]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey={chartMetric}
+                    stroke="#F97316"
+                    strokeWidth={2.8}
+                    fillOpacity={1}
+                    fill="url(#fitforgeOrangeGrad)"
+                    activeDot={{ r: 6, fill: '#F59E0B', stroke: '#161618', strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
+            <span>
+              Total Minggu Ini: {chartMetric === 'runKm' ? `${totalRunKmWeek.toFixed(1)} km` : chartMetric === 'caloriesBurned' ? `${weeklyPerformance.reduce((a, b) => a + b.caloriesBurned, 0).toLocaleString('id-ID')} kkal` : `${totalVolumeWeek.toLocaleString('id-ID')} kg`}
+            </span>
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+              Sinkronisasi Otomatis Cloud
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ROW 3: MAKRO NUTRISI & RENCANA LATIHAN */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+        {/* Donut Makro Nutrisi (5 cols) */}
+        <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#161618] p-5 border border-[#E5E7EB] dark:border-[#27272A] shadow-card flex flex-col justify-between">
           <div>
             <h2 className="text-sm font-semibold text-[#111111] dark:text-white">
-              Komposisi Makro Harian
+              Komposisi Makronutrisi Hari Ini
             </h2>
-            <p className="text-xs text-[#6B7280] dark:text-neutral-400 mt-0.5">
-              Distribusi nutrisi dari {nutritionLogs.length} makanan hari ini
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+              Distribusi nutrisi dari {nutritionLogs.length} makanan terdaftar
             </p>
           </div>
 
           <div className="flex items-center justify-between gap-4 my-4">
-            <div className="relative w-40 h-40 shrink-0">
+            <div className="relative w-36 h-36 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={macroData}
                     dataKey="grams"
                     nameKey="name"
-                    innerRadius={48}
-                    outerRadius={68}
+                    innerRadius={44}
+                    outerRadius={64}
                     paddingAngle={4}
                     stroke="none"
                   >
@@ -408,17 +504,16 @@ export default function DashboardPage() {
                 </PieChart>
               </ResponsiveContainer>
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-xl font-extrabold text-[#111111] dark:text-white tabular-nums">
+                <span className="text-lg font-extrabold text-[#111111] dark:text-white tabular-nums">
                   {totalCaloriesToday}
                 </span>
-                <span className="text-[11px] text-[#6B7280] dark:text-neutral-400">
+                <span className="text-[10px] text-neutral-500 dark:text-neutral-400">
                   kkal masuk
                 </span>
               </div>
             </div>
 
-            {/* Right Legend with Percentages */}
-            <div className="flex-1 space-y-2.5">
+            <div className="flex-1 space-y-2">
               {macroData.map((m) => (
                 <div key={m.name} className="flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
@@ -438,32 +533,29 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#EFEFEF] dark:border-[#262626] flex items-center justify-between text-xs">
-            <span className="text-[#6B7280] dark:text-neutral-400 tabular-nums">
+          <div className="pt-3 border-t border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-between text-xs">
+            <span className="text-neutral-500 dark:text-neutral-400 tabular-nums">
               Sisa budget: {Math.max(0, profile.dailyCalorieTarget - totalCaloriesToday)} kkal
             </span>
             <Link
               href="/nutrisi"
               className="inline-flex items-center gap-1 font-semibold text-[#F97316] hover:underline"
             >
-              <span>Tambah Makanan</span>
+              <span>Scan Makanan AI</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
-      </div>
 
-      {/* ROW 3 — 3 COLUMNS (Matches ref-1 table/card layout) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Column 1: Rencana Latihan Hari Ini */}
-        <div className="rounded-2xl bg-white dark:bg-[#161616] p-5 border border-[#EFEFEF] dark:border-[#262626] shadow-card flex flex-col justify-between">
+        {/* Rencana Latihan Hari Ini (7 cols) */}
+        <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#161618] p-5 border border-[#E5E7EB] dark:border-[#27272A] shadow-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h2 className="text-sm font-semibold text-[#111111] dark:text-white">
                   Rencana Latihan Hari Ini
                 </h2>
-                <p className="text-xs text-[#6B7280] dark:text-neutral-400">
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
                   {currentDayPlan.dayNameId} · {currentDayPlan.titleEn} ({planMode === 'gym' ? 'Gym' : 'Rumah'})
                 </p>
               </div>
@@ -471,7 +563,7 @@ export default function DashboardPage() {
                 aria-label="Pilih hari latihan"
                 value={selectedDayKey}
                 onChange={(e) => setSelectedDayKey(e.target.value as typeof selectedDayKey)}
-                className="px-2.5 py-1 rounded-lg bg-[#F8F9FA] dark:bg-[#0E0E0E] border border-[#EFEFEF] dark:border-[#262626] text-xs font-semibold"
+                className="px-2.5 py-1 rounded-lg bg-[#F4F4F5] dark:bg-[#0E0E10] border border-[#E5E7EB] dark:border-[#27272A] text-xs font-semibold text-[#111111] dark:text-white"
               >
                 {WEEKLY_PLAN.map((d) => (
                   <option key={d.key} value={d.key}>
@@ -481,7 +573,7 @@ export default function DashboardPage() {
               </select>
             </div>
 
-            <div className="divide-y divide-[#EFEFEF] dark:divide-[#262626]">
+            <div className="divide-y divide-[#E5E7EB] dark:divide-[#27272A]">
               {todayExercises.slice(0, 5).map((ex, idx) => (
                 <div
                   key={ex.id}
@@ -491,7 +583,7 @@ export default function DashboardPage() {
                     <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
                       {idx + 1}. {ex.name}
                     </p>
-                    <p className="text-[11px] text-[#6B7280] dark:text-neutral-400 tabular-nums">
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
                       {ex.sets} set × {ex.reps} · {MUSCLE_LABELS_ID[ex.primaryMuscles[0]].split(' ')[0]}
                     </p>
                   </div>
@@ -501,7 +593,7 @@ export default function DashboardPage() {
                       setSelectedExerciseId(ex.id);
                       router.push(`/workout?exercise=${ex.id}`);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#161616] hover:bg-[#262626] dark:bg-[#262626] text-white text-xs font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#F4F4F5] hover:bg-neutral-200 dark:bg-[#161618] dark:hover:bg-[#26262a] text-[#111111] dark:text-white text-xs font-semibold flex items-center gap-1 shrink-0 cursor-pointer border border-[#E5E7EB] dark:border-[#27272a] transition"
                   >
                     <Play className="w-3 h-3 text-[#F59E0B] fill-[#F59E0B]" />
                     <span>Mulai</span>
@@ -511,8 +603,8 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="pt-3 mt-2 border-t border-[#EFEFEF] dark:border-[#262626] flex items-center justify-between text-xs">
-            <Link href="/plan" className="text-[#6B7280] dark:text-neutral-400 hover:underline">
+          <div className="pt-3 mt-2 border-t border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-between text-xs">
+            <Link href="/plan" className="text-neutral-500 dark:text-neutral-400 hover:underline">
               Lihat Poster 7 Hari
             </Link>
             <Link href="/workout" className="font-semibold text-[#F97316] hover:underline">
@@ -520,26 +612,29 @@ export default function DashboardPage() {
             </Link>
           </div>
         </div>
+      </div>
 
-        {/* Column 2: Aktivitas & Makanan Terbaru */}
-        <div className="rounded-2xl bg-white dark:bg-[#161616] p-5 border border-[#EFEFEF] dark:border-[#262626] shadow-card flex flex-col justify-between">
+      {/* ROW 4: AKTIVITAS TERBARU & GOLDEN RULES + SHOLAT */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Left: Aktivitas & Makanan Terbaru */}
+        <div className="rounded-2xl bg-white dark:bg-[#161618] p-5 border border-[#E5E7EB] dark:border-[#27272A] shadow-card flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h2 className="text-sm font-semibold text-[#111111] dark:text-white">
-                  Aktivitas & Makanan Terbaru
+                  Aktivitas & Log Terbaru
                 </h2>
-                <p className="text-xs text-[#6B7280] dark:text-neutral-400">
-                  Log terintegrasi lari, beban, dan kuliner harian
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Riwayat lari GPS, latihan beban 3D, dan kuliner tercatat
                 </p>
               </div>
               <Utensils className="w-4 h-4 text-[#F59E0B]" />
             </div>
 
-            <div className="divide-y divide-[#EFEFEF] dark:divide-[#262626]">
+            <div className="divide-y divide-[#E5E7EB] dark:divide-[#27272A]">
               {runSessions.length === 0 && workouts.length === 0 && nutritionLogs.length === 0 && (
-                <div className="py-6 text-center">
-                  <p className="text-xs text-[#6B7280] dark:text-neutral-400">
+                <div className="py-8 text-center">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     Belum ada riwayat lari, latihan, atau makanan yang tercatat.
                   </p>
                 </div>
@@ -551,12 +646,12 @@ export default function DashboardPage() {
                     <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
                       {run.title}
                     </p>
-                    <p className="text-[11px] text-[#6B7280] dark:text-neutral-400 tabular-nums">
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
                       {(run.distanceM / 1000).toFixed(2)} km · {run.caloriesKcal} kkal terbakar
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] font-semibold text-[#047857] dark:text-emerald-400">
+                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                       Lari
                     </span>
                     <button
@@ -578,7 +673,7 @@ export default function DashboardPage() {
                     <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
                       {wo.title}
                     </p>
-                    <p className="text-[11px] text-[#6B7280] dark:text-neutral-400 tabular-nums">
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
                       {wo.setsCompleted} set · {wo.totalVolumeKg.toLocaleString('id-ID')} kg volume
                     </p>
                   </div>
@@ -599,13 +694,13 @@ export default function DashboardPage() {
                 </div>
               ))}
 
-              {nutritionLogs.slice(0, 3).map((meal) => (
+              {nutritionLogs.slice(0, 2).map((meal) => (
                 <div key={meal.id} className="py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
                       {meal.foodName}
                     </p>
-                    <p className="text-[11px] text-[#6B7280] dark:text-neutral-400 tabular-nums">
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
                       {meal.caloriesKcal} kkal · {meal.proteinG}g protein · {meal.loggedAt}
                     </p>
                   </div>
@@ -628,27 +723,27 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="pt-3 mt-2 border-t border-[#EFEFEF] dark:border-[#262626] flex items-center justify-between text-xs">
-            <Link href="/run" className="text-[#6B7280] dark:text-neutral-400 hover:underline">
-              Riwayat Lari
+          <div className="pt-3 mt-2 border-t border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-between text-xs">
+            <Link href="/run" className="text-neutral-500 dark:text-neutral-400 hover:underline">
+              Riwayat GPS Lengkap
             </Link>
             <Link href="/nutrisi" className="font-semibold text-[#F97316] hover:underline">
-              Log Nutrisi Lengkap →
+              Catat Makanan Baru →
             </Link>
           </div>
         </div>
 
-        {/* Column 3: Waktu Sholat (Hitung Mundur) + Tombol +250ml + Checklist 5 Golden Rules */}
-        <div className="rounded-2xl bg-white dark:bg-[#161616] p-5 border border-[#EFEFEF] dark:border-[#262626] shadow-card flex flex-col justify-between">
+        {/* Right: Waktu Sholat + Checklist 5 Golden Rules + Hidrasi */}
+        <div className="rounded-2xl bg-white dark:bg-[#161618] p-5 border border-[#E5E7EB] dark:border-[#27272A] shadow-card flex flex-col justify-between">
           <div>
             {/* Prayer Countdown Banner */}
-            <div className="rounded-xl bg-[#161616] dark:bg-[#0E0E0E] text-white p-3.5 border border-[#262626] mb-4 flex items-center justify-between">
+            <div className="rounded-xl bg-[#F4F4F5] dark:bg-[#0E0E10] text-[#111111] dark:text-white p-3.5 border border-[#E4E4E7] dark:border-[#27272A] mb-4 flex items-center justify-between">
               <div>
-                <div className="flex items-center gap-1.5 text-[11px] text-neutral-400">
+                <div className="flex items-center gap-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
                   <Clock className="w-3.5 h-3.5 text-[#F59E0B]" />
                   <span>Sholat Berikutnya · {prayerSchedule.city}</span>
                 </div>
-                <p className="text-sm font-bold text-white mt-0.5">
+                <p className="text-sm font-bold text-[#111111] dark:text-white mt-0.5">
                   {nowDate ? `${nextPrayer.label} (${nextPrayer.timeStr} WIB)` : 'Memuat Jadwal...'}
                 </p>
               </div>
@@ -656,30 +751,40 @@ export default function DashboardPage() {
                 <span className="text-base font-extrabold text-[#F59E0B] tabular-nums block">
                   {nowDate ? `-${nextPrayer.formattedCountdown}` : '--:--:--'}
                 </span>
-                <Link href="/jadwal" className="text-[11px] text-neutral-400 hover:text-white underline">
+                <Link href="/jadwal" className="text-[11px] text-neutral-500 dark:text-neutral-400 hover:underline">
                   Detail Jadwal
                 </Link>
               </div>
             </div>
 
-            {/* Quick Hydration +250ml Row */}
-            <div className="flex items-center justify-between mb-3 pb-3 border-b border-[#EFEFEF] dark:border-[#262626]">
+            {/* Quick Hydration Row */}
+            <div className="flex items-center justify-between mb-3 pb-3 border-b border-[#E5E7EB] dark:border-[#27272A]">
               <div>
                 <p className="text-xs font-semibold text-[#111111] dark:text-white">
                   Hidrasi Cepat Harian
                 </p>
-                <p className="text-[11px] text-[#6B7280] dark:text-neutral-400 tabular-nums">
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
                   Tercatat: {waterMl} ml / {profile.dailyWaterTargetMl} ml
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => addWaterMl(250)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-black text-xs font-bold hover:opacity-95 transition cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>250ml</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => addWaterMl(250)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold transition cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>250ml</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addWaterMl(500)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-neutral-200 dark:bg-[#26262a] text-[#111111] dark:text-white text-xs font-bold hover:bg-neutral-300 dark:hover:bg-[#333333] transition cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>500ml</span>
+                </button>
+              </div>
             </div>
 
             {/* 5 Golden Rules Checklist */}
@@ -695,7 +800,7 @@ export default function DashboardPage() {
                       key={rule.key}
                       type="button"
                       onClick={() => toggleGoldenRule(rule.key)}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#F8F9FA] dark:bg-[#0E0E0E] hover:bg-neutral-100 dark:hover:bg-[#1E1E1E] border border-[#EFEFEF] dark:border-[#262626] text-left transition cursor-pointer"
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#F8F9FA] dark:bg-[#121214] hover:bg-neutral-100 dark:hover:bg-[#1E1E22] border border-[#E5E7EB] dark:border-[#27272A] text-left transition cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5">
                         <CheckCircle2
@@ -715,7 +820,7 @@ export default function DashboardPage() {
                           {rule.title}
                         </span>
                       </div>
-                      <span className="text-[11px] text-[#6B7280] dark:text-neutral-400 tabular-nums">
+                      <span className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
                         {rule.target}
                       </span>
                     </button>
@@ -723,6 +828,15 @@ export default function DashboardPage() {
                 })}
               </div>
             </div>
+          </div>
+
+          <div className="pt-3 mt-2 border-t border-[#E5E7EB] dark:border-[#27272A] flex items-center justify-between text-xs">
+            <span className="text-neutral-500 dark:text-neutral-400">
+              Kepatuhan: {completedRulesCount}/5 Target
+            </span>
+            <Link href="/jadwal" className="font-semibold text-[#F97316] hover:underline">
+              Konfigurasi Alarm →
+            </Link>
           </div>
         </div>
       </div>
