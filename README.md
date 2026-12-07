@@ -22,8 +22,8 @@ Platform web kebugaran, biomekanik 3D, pelacak lari GPS, dan nutrisi cerdas berb
 - **Dual Built-in Rigged Characters + Procedural Fallback:**
   - `public/models/athlete.glb` — **Atlet Anatomi Pro (53-Bone Rig)** dengan 19 sub-material kelompok otot anatomi (`M_Muscle_chest`, `M_Muscle_lats`, `M_Muscle_abs`, `M_Muscle_quads`, dll.) dan 6 sub-material celana kompresi (`M_Shorts*`).
   - `public/models/trainer.glb` — **Trainer Manusia HD (84-Bone Mixamo/HumanIK Rig)** lengkap dengan tekstur kulit PBR, mata, gigi, dan artikulasi jari.
-- **Analytical 2-Bone Inverse Kinematics (IK):** Menjaga telapak tangan dan kaki tetap menapak presisi di lantai arena pada gerakan *push-up*, *diamond push-up*, *pike push-up*, *plank*, *mountain climber*, *squat*, *Romanian deadlift*, *split lunge*, *crunch*, *glute bridge*, dan *burpee*.
-- **Reactive Fresnel & Muscle Contraction Shader:** Ekstensi shader `onBeforeCompile` pada `MeshStandardMaterial` yang memancarkan gradasi merah-oranye pada otot primer dan amber pada otot sekunder selaras puncak kontraksi repetisi, ditambah inspeksi *raycast hover* per otot dan 3 tema visual (*Kulit Atletis Natural*, *Perunggu Kompetisi Pro*, *Cyber-Anatomy Obsidian*).
+- **Analytical 2-Bone Inverse Kinematics (IK):** Menjaga telapak tangan, jari, dan kaki menapak presisi di lantai arena pada gerakan *push-up* (*rigid plank* tanpa lutut turun), *diamond push-up*, *pike push-up*, *plank*, *mountain climber*, *squat*, *Romanian deadlift*, *split lunge*, *crunch*, *glute bridge*, dan *burpee*, lengkap dengan genggaman *dumbbell* 3D otomatis.
+- **Reactive Linear-sRGB & Fresnel Muscle Shader:** Ekstensi shader `onBeforeCompile` (`color_fragment` + `emissivemap_fragment`) pada `MeshStandardMaterial` yang memancarkan gradasi merah-oranye tegas pada otot primer dan amber pada otot sekunder selaras puncak kontraksi repetisi, ditambah inspeksi *raycast hover* per otot dan 3 tema visual (*Kulit Atletis Natural*, *Perunggu Kompetisi Pro*, *Cyber-Anatomy Obsidian*).
 
 ## Stack
 

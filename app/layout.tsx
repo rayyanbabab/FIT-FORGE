@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'FitForge - AI Fitness, 3D Workout & GPS Run Tracker',
   description:
-    'Platform kebugaran terpadu dengan Studio Latihan 3D, Pelacak Lari GPS (Kalman & Haversine), Analisis Nutrisi AI kuliner Indonesia, Poster Rencana Latihan Mingguan, serta Jadwal Sholat & Hidrasi.',
+    'Platform kebugaran & biomekanik 3D terpadu dengan studio latihan skeletal IK (53-bone & 84-bone HD rig), sorotan 25 sub-otot real-time, pelacak lari GPS (Kalman & Haversine), analisis nutrisi AI kuliner Indonesia, serta jadwal sholat & hidrasi.',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
@@ -38,14 +38,14 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'FitForge - AI Fitness, 3D Workout & GPS Run Tracker',
     description:
-      'Platform kebugaran terpadu dengan Studio Latihan 3D, Pelacak Lari GPS (Kalman & Haversine), Analisis Nutrisi AI kuliner Indonesia, Poster Rencana Latihan Mingguan, serta Jadwal Sholat & Hidrasi.',
+      'Platform kebugaran & biomekanik 3D terpadu dengan studio latihan skeletal IK (53-bone & 84-bone HD rig), sorotan 25 sub-otot real-time, pelacak lari GPS (Kalman & Haversine), analisis nutrisi AI kuliner Indonesia, serta jadwal sholat & hidrasi.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'FitForge - AI Fitness, 3D Workout & GPS Run Tracker',
     description:
-      'Platform kebugaran terpadu dengan Studio Latihan 3D, Pelacak Lari GPS (Kalman & Haversine), Analisis Nutrisi AI kuliner Indonesia, Poster Rencana Latihan Mingguan, serta Jadwal Sholat & Hidrasi.',
+      'Platform kebugaran & biomekanik 3D terpadu dengan studio latihan skeletal IK (53-bone & 84-bone HD rig), sorotan 25 sub-otot real-time, pelacak lari GPS (Kalman & Haversine), analisis nutrisi AI kuliner Indonesia, serta jadwal sholat & hidrasi.',
   },
 };
 
