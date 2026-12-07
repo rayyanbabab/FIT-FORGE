@@ -165,14 +165,15 @@ test('all 12 biomechanical clips produce grounded, finite, anatomically sound po
     applyHumanoidRigPose(rig, { clip: 'pushup', time: 0.5 }); // near bottom of pushup
     const pushHead = rig.bones.head!.obj.getWorldPosition(new THREE.Vector3());
     const pushHips = rig.bones.hips!.obj.getWorldPosition(new THREE.Vector3());
-    const pushShoulderL = rig.bones.upperArmL!.obj.getWorldPosition(new THREE.Vector3());
-    const pushElbowL = rig.bones.lowerArmL!.obj.getWorldPosition(new THREE.Vector3());
+    const pushKneeL = rig.bones.calfL!.obj.getWorldPosition(new THREE.Vector3());
+    const pushKneeR = rig.bones.calfR!.obj.getWorldPosition(new THREE.Vector3());
     const pushHandL = rig.bones.handL!.obj.getWorldPosition(new THREE.Vector3());
     const pushFootL = rig.bones.footL!.obj.getWorldPosition(new THREE.Vector3());
     const pushFootR = rig.bones.footR!.obj.getWorldPosition(new THREE.Vector3());
 
     assert.ok(pushHead.z > pushHips.z + 0.35, `[${modelFile}] pushup head should be forward (+Z) of hips: head.z=${pushHead.z}, hips.z=${pushHips.z}`);
-    assert.ok(pushHandL.y < 0.16 && pushHandL.y > -0.05, `[${modelFile}] pushup handL should be grounded: shoulder=${JSON.stringify(pushShoulderL)}, elbow=${JSON.stringify(pushElbowL)}, hand=${JSON.stringify(pushHandL)}, metrics=${JSON.stringify(rig.metrics)}`);
+    assert.ok(pushHandL.y < 0.12 && pushHandL.y > -0.02, `[${modelFile}] pushup handL should be grounded: y=${pushHandL.y}`);
+    assert.ok(pushKneeL.y > 0.12 && pushKneeR.y > 0.12, `[${modelFile}] pushup knees must stay strictly off floor (rigid plank): kneeL.y=${pushKneeL.y}, kneeR.y=${pushKneeR.y}`);
     assert.ok(pushFootL.x > pushFootR.x + 0.1, `[${modelFile}] pushup feet must not cross: L.x=${pushFootL.x}, R.x=${pushFootR.x}`);
 
     // Specific biomechanical check 2: Squat keeps feet planted while lowering hips > 0.30m

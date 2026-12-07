@@ -57,18 +57,18 @@ export const SKIN_THEME_PALETTES: Record<
 > = {
   athletic_warm: {
     label: 'Kulit Atletis Natural',
-    skinHex: 0xc99270,
-    skinRoughness: 0.52,
-    skinMetalness: 0.04,
+    skinHex: 0xc48a68,
+    skinRoughness: 0.50,
+    skinMetalness: 0.03,
     shortsHex: 0x14161f,
     shortsRoughness: 0.82,
     shortsMetalness: 0.08,
   },
   pro_bronze: {
     label: 'Perunggu Kompetisi Pro',
-    skinHex: 0xa56b49,
-    skinRoughness: 0.46,
-    skinMetalness: 0.07,
+    skinHex: 0x9e6342,
+    skinRoughness: 0.44,
+    skinMetalness: 0.06,
     shortsHex: 0x101218,
     shortsRoughness: 0.78,
     shortsMetalness: 0.1,
@@ -97,18 +97,28 @@ export function resolveMuscleGroupFromMaterialName(matName: string): {
   const isShorts = n.includes('shorts') || n.includes('apparel') || n.includes('pants');
 
   if (n.includes('chest') || n.includes('pec')) return { muscle: 'chest', isShorts, isSkin: !isShorts };
-  if (n.includes('lat') || n.includes('upperback') || n.includes('lowerback') || n.includes('trap') || n.includes('back')) {
+  if (
+    n.includes('lat') ||
+    n.includes('upperback') ||
+    n.includes('lowerback') ||
+    n.includes('trap') ||
+    n.includes('back')
+  ) {
     return { muscle: 'back_lats', isShorts, isSkin: !isShorts };
   }
   if (n.includes('delt') || n.includes('shoulder')) return { muscle: 'shoulders', isShorts, isSkin: !isShorts };
   if (n.includes('bicep')) return { muscle: 'biceps', isShorts, isSkin: !isShorts };
   if (n.includes('tricep')) return { muscle: 'triceps', isShorts, isSkin: !isShorts };
   if (n.includes('forearm') || n.includes('brach')) return { muscle: 'forearms', isShorts, isSkin: !isShorts };
-  if (n.includes('abs') || n.includes('oblique') || n.includes('core')) return { muscle: 'abs', isShorts, isSkin: !isShorts };
+  if (n.includes('abs') || n.includes('oblique') || n.includes('core')) {
+    return { muscle: 'abs', isShorts, isSkin: !isShorts };
+  }
   if (n.includes('glute') || n.includes('abductor')) return { muscle: 'glutes', isShorts, isSkin: !isShorts };
   if (n.includes('quad') || n.includes('adductor')) return { muscle: 'quads', isShorts, isSkin: !isShorts };
   if (n.includes('ham')) return { muscle: 'hamstrings', isShorts, isSkin: !isShorts };
-  if (n.includes('calf') || n.includes('calves') || n.includes('gastroc')) return { muscle: 'calves', isShorts, isSkin: !isShorts };
+  if (n.includes('calf') || n.includes('calves') || n.includes('gastroc')) {
+    return { muscle: 'calves', isShorts, isSkin: !isShorts };
+  }
   if (isShorts) return { muscle: null, isShorts: true, isSkin: false };
   if (n.includes('skin') || n === '_body') return { muscle: null, isShorts: false, isSkin: true };
   return { muscle: null, isShorts: false, isSkin: false };
@@ -127,12 +137,15 @@ export interface ReactiveMuscleMaterialEntry {
     uHoverWeight: { value: number };
     uDebugMode: { value: number };
     uDebugColor: { value: THREE.Color };
+    uPrimaryLow: { value: THREE.Color };
+    uPrimaryHigh: { value: THREE.Color };
+    uSecondaryCol: { value: THREE.Color };
   };
 }
 
 /**
- * Builds a PBR MeshStandardMaterial enhanced with Fresnel anatomical rim definition
- * and dynamic muscle-contraction radiance.
+ * Builds a calibrated Linear-sRGB PBR MeshStandardMaterial with anatomical shading
+ * preservation and rich crimson-red / amber muscle activation (never washed-out yellow).
  */
 export function createReactiveAnatomicalMaterial(
   muscle: MuscleGroup | null,
@@ -142,6 +155,7 @@ export function createReactiveAnatomicalMaterial(
   const palette = SKIN_THEME_PALETTES[theme];
   const baseHex = isShorts ? palette.shortsHex : palette.skinHex;
 
+  // THREE.Color automatically converts hex from sRGB to Linear-sRGB when uploaded to WebGL uniforms!
   const uniforms = {
     uTime: { value: 0 },
     uContraction: { value: 0.5 },
@@ -150,12 +164,18 @@ export function createReactiveAnatomicalMaterial(
     uHoverWeight: { value: 0 },
     uDebugMode: { value: 0 },
     uDebugColor: { value: new THREE.Color(muscle ? DEBUG_MUSCLE_COLORS[muscle] : 0x64748b) },
+    uPrimaryLow: { value: new THREE.Color(0xdc2626) },   // Deep athletic crimson
+    uPrimaryHigh: { value: new THREE.Color(0xea580c) },  // Rich fiery vermilion-orange
+    uSecondaryCol: { value: new THREE.Color(0xd97706) }, // Warm stabilizer amber
   };
 
   const material = new THREE.MeshStandardMaterial({
     color: new THREE.Color(baseHex),
     roughness: isShorts ? palette.shortsRoughness : palette.skinRoughness,
     metalness: isShorts ? palette.shortsMetalness : palette.skinMetalness,
+    polygonOffset: isShorts,
+    polygonOffsetFactor: isShorts ? -1 : 0,
+    polygonOffsetUnits: isShorts ? -1 : 0,
   });
 
   material.onBeforeCompile = (shader) => {
@@ -166,6 +186,9 @@ export function createReactiveAnatomicalMaterial(
     shader.uniforms.uHoverWeight = uniforms.uHoverWeight;
     shader.uniforms.uDebugMode = uniforms.uDebugMode;
     shader.uniforms.uDebugColor = uniforms.uDebugColor;
+    shader.uniforms.uPrimaryLow = uniforms.uPrimaryLow;
+    shader.uniforms.uPrimaryHigh = uniforms.uPrimaryHigh;
+    shader.uniforms.uSecondaryCol = uniforms.uSecondaryCol;
 
     shader.fragmentShader =
       `
@@ -176,39 +199,52 @@ export function createReactiveAnatomicalMaterial(
       uniform float uHoverWeight;
       uniform float uDebugMode;
       uniform vec3 uDebugColor;
+      uniform vec3 uPrimaryLow;
+      uniform vec3 uPrimaryHigh;
+      uniform vec3 uSecondaryCol;
       ` + shader.fragmentShader;
 
+    // Tint diffuse BEFORE lighting so 3D anatomical muscle contours, valleys & shadows stay crisp!
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+      #include <color_fragment>
+      if (uDebugMode > 0.5) {
+        diffuseColor.rgb = uDebugColor;
+      } else {
+        float cPulse = 0.35 + 0.65 * uContraction;
+        vec3 activePrimary = mix(uPrimaryLow, uPrimaryHigh, cPulse * 0.65);
+        if (uPrimaryWeight > 0.01) {
+          diffuseColor.rgb = mix(diffuseColor.rgb, activePrimary, uPrimaryWeight * 0.84);
+        } else if (uSecondaryWeight > 0.01) {
+          diffuseColor.rgb = mix(diffuseColor.rgb, uSecondaryCol, uSecondaryWeight * 0.68);
+        }
+      }
+      `
+    );
+
+    // Add restrained Fresnel subsurface rim radiance so active muscles glow without ACES yellow blowout
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `
       #include <emissivemap_fragment>
       vec3 viewDir = normalize(vViewPosition);
-      float fresnel = pow(1.0 - clamp(dot(normal, viewDir), 0.0, 1.0), 2.4);
+      float fresnel = pow(1.0 - clamp(dot(normal, viewDir), 0.0, 1.0), 2.3);
 
       if (uDebugMode > 0.5) {
-        diffuseColor.rgb = uDebugColor;
-        totalEmissiveRadiance += uDebugColor * (0.32 + 0.25 * fresnel);
+        totalEmissiveRadiance += uDebugColor * (0.18 + 0.22 * fresnel);
       } else {
-        // Subtle subsurface warm rim sheen on resting anatomical contours
-        totalEmissiveRadiance += diffuseColor.rgb * fresnel * 0.08;
-
-        float pulse = 0.45 + 0.55 * uContraction;
-        float wave = 0.5 + 0.5 * sin(uTime * 3.4);
-        vec3 primaryCore = mix(vec3(0.98, 0.22, 0.09), vec3(1.0, 0.44, 0.10), pulse);
-        vec3 secondaryCore = vec3(0.96, 0.60, 0.06);
+        float cPulse = 0.35 + 0.65 * uContraction;
+        vec3 activePrimary = mix(uPrimaryLow, uPrimaryHigh, cPulse * 0.55);
 
         if (uPrimaryWeight > 0.01) {
-          float blendAmt = uPrimaryWeight * (0.68 + 0.18 * pulse);
-          diffuseColor.rgb = mix(diffuseColor.rgb, primaryCore, blendAmt);
-          totalEmissiveRadiance += primaryCore * (0.58 + 0.48 * pulse + 0.35 * fresnel + 0.12 * wave) * uPrimaryWeight;
+          totalEmissiveRadiance += activePrimary * (0.14 + 0.18 * cPulse + 0.32 * fresnel) * uPrimaryWeight;
         } else if (uSecondaryWeight > 0.01) {
-          diffuseColor.rgb = mix(diffuseColor.rgb, secondaryCore, uSecondaryWeight * 0.50);
-          totalEmissiveRadiance += secondaryCore * (0.34 + 0.24 * pulse + 0.22 * fresnel) * uSecondaryWeight;
+          totalEmissiveRadiance += uSecondaryCol * (0.09 + 0.20 * fresnel) * uSecondaryWeight;
         }
 
         if (uHoverWeight > 0.01) {
-          vec3 hoverRim = vec3(1.0, 0.62, 0.22);
-          totalEmissiveRadiance += hoverRim * (0.35 + 0.55 * fresnel) * uHoverWeight;
+          totalEmissiveRadiance += uPrimaryHigh * (0.16 + 0.42 * fresnel) * uHoverWeight;
         }
       }
       `
@@ -274,30 +310,12 @@ export function updateReactiveMuscleMaterials(
     u.uSecondaryWeight.value += (targetSecondary - u.uSecondaryWeight.value) * alpha;
     u.uHoverWeight.value += (targetHover - u.uHoverWeight.value) * alpha;
 
-    // Fallback material emissive update (also works before shader compilation or in simple pipelines)
+    // Keep base material color synced to skin/shorts theme and emissiveIntensity at 0
+    // so Three.js does NOT double-add emissive radiance on top of our GLSL shader!
     const baseHex = entry.isShorts ? palette.shortsHex : palette.skinHex;
-    if (opts.debugMuscleMask && m) {
-      entry.material.color.setHex(DEBUG_MUSCLE_COLORS[m]);
-      entry.material.emissive.setHex(DEBUG_MUSCLE_COLORS[m]);
-      entry.material.emissiveIntensity = 0.35;
-    } else if (u.uPrimaryWeight.value > 0.04) {
-      entry.material.color
-        .setHex(baseHex)
-        .lerp(new THREE.Color(0xff421c), u.uPrimaryWeight.value * 0.72);
-      entry.material.emissive.setHex(0xea4314);
-      entry.material.emissiveIntensity =
-        (0.55 + 0.42 * u.uContraction.value) * u.uPrimaryWeight.value;
-    } else if (u.uSecondaryWeight.value > 0.04) {
-      entry.material.color
-        .setHex(baseHex)
-        .lerp(new THREE.Color(0xf59e0b), u.uSecondaryWeight.value * 0.48);
-      entry.material.emissive.setHex(0xd97706);
-      entry.material.emissiveIntensity = 0.34 * u.uSecondaryWeight.value;
-    } else {
-      entry.material.color.setHex(baseHex);
-      entry.material.emissive.setHex(0x000000);
-      entry.material.emissiveIntensity = 0;
-    }
+    entry.material.color.setHex(baseHex);
+    entry.material.emissive.setHex(0x000000);
+    entry.material.emissiveIntensity = 0;
   }
 }
 
@@ -360,13 +378,14 @@ interface CalibratedBone {
   bindLocalQuat: THREE.Quaternion;
   bindCharPos: THREE.Vector3;
   bindCharQuat: THREE.Quaternion;
-  bindFrameQuat: THREE.Quaternion; // Orthonormal frame [u_dir, n_pole, u x n] in character space
+  bindFrameQuat: THREE.Quaternion;
 }
 
 interface FingerBoneBind {
   obj: THREE.Object3D;
   bindLocalQuat: THREE.Quaternion;
   bindCharQuat: THREE.Quaternion;
+  localCurlAxis: THREE.Vector3;
   side: -1 | 1;
   isThumb: boolean;
 }
@@ -381,6 +400,7 @@ export interface HumanoidRig {
   dumbbellR: THREE.Group | null;
   metrics: {
     standingHipsY: number;
+    torsoLen: number;
     upperArmLen: number;
     lowerArmLen: number;
     thighLen: number;
@@ -399,7 +419,7 @@ function makeOrthonormalFrameQuat(dir: THREE.Vector3, poleHint: THREE.Vector3): 
     w = new THREE.Vector3().crossVectors(u, fallback);
   }
   w.normalize();
-  // Right-handed basis (det = +1): u = bone direction, n = poleHint orthogonalized to u, w = u x n
+  // Right-handed SO(3) basis (det = +1): u = bone direction, n = poleHint orthogonalized to u, w = u x n
   const n = new THREE.Vector3().crossVectors(w, u).normalize();
   const mat = new THREE.Matrix4().makeBasis(u, n, w);
   return new THREE.Quaternion().setFromRotationMatrix(mat);
@@ -419,12 +439,11 @@ export function solveTwoBoneIK(
   const delta = targetPos.clone().sub(rootPos);
   const rawDist = delta.length();
   const minDist = Math.abs(len1 - len2) + 0.015;
-  const maxDist = (len1 + len2) * 0.994;
+  const maxDist = (len1 + len2) * 0.996;
   const d = THREE.MathUtils.clamp(rawDist, minDist, maxDist);
 
   const dir = rawDist > 1e-5 ? delta.clone().divideScalar(rawDist) : new THREE.Vector3(0, -1, 0);
 
-  // Orthogonalize poleDir against dir so the joint bends strictly toward poleDir
   let bendDir = poleDir.clone().addScaledVector(dir, -poleDir.dot(dir));
   if (bendDir.lengthSq() < 1e-5) {
     const fallback = Math.abs(dir.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
@@ -459,14 +478,11 @@ export function createGymDumbbellProp(): THREE.Group {
     metalness: 0.25,
   });
   const accentMat = new THREE.MeshStandardMaterial({
-    color: 0xf97316,
-    emissive: 0xea580c,
-    emissiveIntensity: 0.35,
+    color: 0xea580c,
     roughness: 0.35,
-    metalness: 0.4,
+    metalness: 0.3,
   });
 
-  // Knurled grip handle along local X axis
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.26, 14), chromeMat);
   shaft.rotation.z = Math.PI / 2;
   group.add(shaft);
@@ -495,12 +511,6 @@ export function createGymDumbbellProp(): THREE.Group {
   return group;
 }
 
-/**
- * Prepares an imported GLB/FBX character scene:
- * 1. Normalizes true skeletal height to 1.78m & grounds soles at Y=0 (immune to SkinnedMesh bbox distortion)
- * 2. Preserves PBR skin textures OR upgrades anatomical muscle sub-materials (`M_Muscle_*`, `M_Shorts*`)
- * 3. Calibrates bind-pose world frames for all humanoid joints & finger chains
- */
 export function buildHumanoidRig(
   importedObject: THREE.Object3D,
   options: {
@@ -519,13 +529,12 @@ export function buildHumanoidRig(
   wrapper.add(importedObject);
   wrapper.updateMatrixWorld(true);
 
-  // Index nodes by normalized lowercase name
   const nodeByLower = new Map<string, THREE.Object3D>();
   const allNodes: THREE.Object3D[] = [];
   importedObject.traverse((obj) => {
     allNodes.push(obj);
     if (obj.name) {
-      const clean = obj.name.toLowerCase().replace(/^.*:/, ''); // strip namespace like mixamorig:Hips
+      const clean = obj.name.toLowerCase().replace(/^.*:/, '');
       if (!nodeByLower.has(clean)) {
         nodeByLower.set(clean, obj);
       }
@@ -555,7 +564,7 @@ export function buildHumanoidRig(
       foundObjects.calfR
   );
 
-  // Normalize height accurately using skeleton landmarks when rigged (avoids Z-up SkinnedMesh bbox bug)
+  // Normalize height using true skeletal landmarks (immune to Z-up SkinnedMesh bbox distortion)
   if (hasCoreRig && foundObjects.head) {
     const headPos = foundObjects.head.getWorldPosition(new THREE.Vector3());
     const footCandidates = [
@@ -567,10 +576,7 @@ export function buildHumanoidRig(
 
     let minY = 0;
     if (footCandidates.length > 0) {
-      minY = Math.min(
-        ...footCandidates.map((f) => f.getWorldPosition(new THREE.Vector3()).y)
-      );
-      // Account for sole thickness below toe/ball joint (~1cm on ball, ~7cm on ankle)
+      minY = Math.min(...footCandidates.map((f) => f.getWorldPosition(new THREE.Vector3()).y));
       const hasToes = Boolean(foundObjects.toeL || foundObjects.toeR);
       minY -= hasToes ? 0.012 : 0.075;
     }
@@ -605,7 +611,7 @@ export function buildHumanoidRig(
     }
   }
 
-  // Upgrade & bind materials (supports multi-primitive SkinnedMesh arrays!)
+  // Upgrade & bind multi-primitive anatomical sub-materials
   const reactiveMaterials: ReactiveMuscleMaterialEntry[] = [];
   const matCache = new Map<string, ReactiveMuscleMaterialEntry>();
   const meshMaterialMuscles = new Map<THREE.Mesh, Array<MuscleGroup | null>>();
@@ -615,7 +621,6 @@ export function buildHumanoidRig(
     const mesh = child as THREE.Mesh;
     mesh.castShadow = castShadow;
     mesh.receiveShadow = castShadow;
-    // Prevent frustum-culling disappearance when skeleton moves far from bind pose (e.g. pushups/burpees)
     mesh.frustumCulled = false;
 
     const rawMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -624,12 +629,11 @@ export function buildHumanoidRig(
     const nextMats = rawMats.map((origMat) => {
       const stdMat = origMat as THREE.MeshStandardMaterial | undefined;
       if (stdMat && stdMat.map) {
-        // Textured HD human mesh (e.g. trainer.glb): preserve high-res diffuse/normal maps!
         stdMat.map.colorSpace = THREE.SRGBColorSpace;
         if (stdMat.normalMap) stdMat.normalMap.colorSpace = THREE.NoColorSpace;
         if (stdMat.roughnessMap) stdMat.roughnessMap.colorSpace = THREE.NoColorSpace;
-        stdMat.roughness = Math.max(0.38, stdMat.roughness ?? 0.55);
-        stdMat.metalness = Math.min(0.1, stdMat.metalness ?? 0.02);
+        stdMat.roughness = Math.max(0.42, stdMat.roughness ?? 0.55);
+        stdMat.metalness = Math.min(0.08, stdMat.metalness ?? 0.02);
         stdMat.needsUpdate = true;
         muscleSlots.push(null);
         return stdMat;
@@ -657,7 +661,6 @@ export function buildHumanoidRig(
     return null;
   }
 
-  // Calibrate bind-pose positions and world frames in character space (wrapper is identity)
   const bones: Partial<Record<RigBoneSlot, CalibratedBone>> = {};
   (Object.keys(foundObjects) as RigBoneSlot[]).forEach((slot) => {
     const obj = foundObjects[slot]!;
@@ -667,7 +670,7 @@ export function buildHumanoidRig(
       bindLocalQuat: obj.quaternion.clone(),
       bindCharPos: obj.getWorldPosition(new THREE.Vector3()),
       bindCharQuat: obj.getWorldQuaternion(new THREE.Quaternion()),
-      bindFrameQuat: new THREE.Quaternion(), // filled below
+      bindFrameQuat: new THREE.Quaternion(),
     };
   });
 
@@ -679,7 +682,7 @@ export function buildHumanoidRig(
     return v.lengthSq() > 1e-6 ? v.normalize() : fallback.clone().normalize();
   };
 
-  // Calibrate arm limb frames (automatically handles both straight T-pose and bent-elbow A-pose!)
+  // Calibrate arm & hand frames (including exact dorsal back-of-hand normal from knuckles!)
   (['L', 'R'] as const).forEach((side) => {
     const uSlot = side === 'L' ? 'upperArmL' : 'upperArmR';
     const lSlot = side === 'L' ? 'lowerArmL' : 'lowerArmR';
@@ -689,7 +692,6 @@ export function buildHumanoidRig(
     const uDir = dirBetween(uSlot, lSlot, new THREE.Vector3(sign, 0, 0));
     const lDir = dirBetween(lSlot, hSlot, uDir);
 
-    // If elbow is already bent in bind pose (like athlete.glb), uDir - lDir points out the back of the elbow!
     const crossMag = new THREE.Vector3().crossVectors(uDir, lDir).length();
     const elbowBindPole =
       crossMag > 0.14
@@ -700,21 +702,40 @@ export function buildHumanoidRig(
     bones[lSlot]!.bindFrameQuat = makeOrthonormalFrameQuat(lDir, elbowBindPole);
 
     if (bones[hSlot]) {
-      // Find middle finger knuckle if present to measure exact bind hand forward vector
       const midKnuckle =
         nodeByLower.get(side === 'L' ? 'middle_01_l' : 'middle_01_r') ||
         nodeByLower.get(side === 'L' ? 'lefthandmiddle1' : 'righthandmiddle1');
+      const idxKnuckle =
+        nodeByLower.get(side === 'L' ? 'index_01_l' : 'index_01_r') ||
+        nodeByLower.get(side === 'L' ? 'lefthandindex1' : 'righthandindex1');
+      const pnkKnuckle =
+        nodeByLower.get(side === 'L' ? 'pinky_01_l' : 'pinky_01_r') ||
+        nodeByLower.get(side === 'L' ? 'lefthandpinky1' : 'righthandpinky1');
+
       const hDir = midKnuckle
-        ? midKnuckle
-            .getWorldPosition(new THREE.Vector3())
-            .sub(bones[hSlot]!.bindCharPos)
-            .normalize()
+        ? midKnuckle.getWorldPosition(new THREE.Vector3()).sub(bones[hSlot]!.bindCharPos).normalize()
         : lDir.clone();
-      bones[hSlot]!.bindFrameQuat = makeOrthonormalFrameQuat(hDir, new THREE.Vector3(0, 1, 0));
+
+      let dorsalNormal = new THREE.Vector3(sign * 0.7, 0.7, 0).normalize();
+      if (idxKnuckle && pnkKnuckle) {
+        const radial = idxKnuckle
+          .getWorldPosition(new THREE.Vector3())
+          .sub(pnkKnuckle.getWorldPosition(new THREE.Vector3()))
+          .normalize();
+        // Dorsal (back-of-hand) normal: radial x hDir on Left hand, hDir x radial on Right hand
+        const cross =
+          side === 'L'
+            ? new THREE.Vector3().crossVectors(radial, hDir)
+            : new THREE.Vector3().crossVectors(hDir, radial);
+        if (cross.lengthSq() > 1e-4) {
+          dorsalNormal = cross.normalize();
+        }
+      }
+      bones[hSlot]!.bindFrameQuat = makeOrthonormalFrameQuat(hDir, dorsalNormal);
     }
   });
 
-  // Calibrate leg limb frames (knee pole in bind pose always points forward +Z)
+  // Calibrate leg & foot frames
   (['L', 'R'] as const).forEach((side) => {
     const tSlot = side === 'L' ? 'thighL' : 'thighR';
     const cSlot = side === 'L' ? 'calfL' : 'calfR';
@@ -736,48 +757,127 @@ export function buildHumanoidRig(
     }
   });
 
-  // Collect finger bones for realistic grip / flat-palm articulation
+  // Calibrate exact anatomical character-space finger curl axes from knuckle line
+  const computeHandGripMetrics = (side: 'L' | 'R') => {
+    const hBone = bones[side === 'L' ? 'handL' : 'handR'];
+    const idxK =
+      nodeByLower.get(side === 'L' ? 'index_01_l' : 'index_01_r') ||
+      nodeByLower.get(side === 'L' ? 'lefthandindex1' : 'righthandindex1');
+    const pnkK =
+      nodeByLower.get(side === 'L' ? 'pinky_01_l' : 'pinky_01_r') ||
+      nodeByLower.get(side === 'L' ? 'lefthandpinky1' : 'righthandpinky1');
+    const midK =
+      nodeByLower.get(side === 'L' ? 'middle_01_l' : 'middle_01_r') ||
+      nodeByLower.get(side === 'L' ? 'lefthandmiddle1' : 'righthandmiddle1');
+
+    if (hBone && idxK && pnkK && midK) {
+      const idxPos = idxK.getWorldPosition(new THREE.Vector3());
+      const pnkPos = pnkK.getWorldPosition(new THREE.Vector3());
+      const midPos = midK.getWorldPosition(new THREE.Vector3());
+      const wristPos = hBone.bindCharPos;
+
+      const radial = idxPos.clone().sub(pnkPos).normalize(); // pinky -> index
+      const hDir = midPos.clone().sub(wristPos).normalize();
+      const palmNormal =
+        side === 'L'
+          ? new THREE.Vector3().crossVectors(hDir, radial).normalize()
+          : new THREE.Vector3().crossVectors(radial, hDir).normalize();
+      // Rotating +angle around curlAxisWorld curls finger u toward palmNormal!
+      const curlAxisWorld = side === 'L' ? radial.clone().negate() : radial.clone();
+      const gripCenterWorld = midPos
+        .clone()
+        .lerp(wristPos, 0.22)
+        .addScaledVector(palmNormal, 0.024);
+      return { curlAxisWorld, radial, palmNormal, gripCenterWorld };
+    }
+    return {
+      curlAxisWorld: new THREE.Vector3(0, 0, side === 'L' ? -1 : 1),
+      radial: new THREE.Vector3(0, 0, 1),
+      palmNormal: new THREE.Vector3(side === 'L' ? -1 : 1, 0, 0),
+      gripCenterWorld: hBone
+        ? hBone.bindCharPos.clone().add(new THREE.Vector3(side === 'L' ? 0.05 : -0.05, -0.05, 0))
+        : new THREE.Vector3(),
+    };
+  };
+
+  const gripL = computeHandGripMetrics('L');
+  const gripR = computeHandGripMetrics('R');
+
   const fingers: FingerBoneBind[] = [];
-  const fingerPattern = /(index|middle|ring|pinky|thumb)_(01|02|03)_(l|r)|(lefthand|righthand)(index|middle|ring|pinky|thumb)(1|2|3)/i;
+  const fingerPattern =
+    /(index|middle|ring|pinky|thumb)_(01|02|03)_(l|r)|(lefthand|righthand)(index|middle|ring|pinky|thumb)(1|2|3)/i;
   for (const node of allNodes) {
     const clean = (node.name || '').toLowerCase().replace(/^.*:/, '');
     if (fingerPattern.test(clean) && !clean.endsWith('_end')) {
       const isLeft = clean.endsWith('_l') || clean.startsWith('lefthand');
       const isThumb = clean.includes('thumb');
+      const bindCharQuat = node.getWorldQuaternion(new THREE.Quaternion());
+      const grip = isLeft ? gripL : gripR;
+      const worldAxis = isThumb
+        ? grip.palmNormal.clone().addScaledVector(grip.curlAxisWorld, 0.6).normalize()
+        : grip.curlAxisWorld;
+      const localCurlAxis = worldAxis
+        .clone()
+        .applyQuaternion(bindCharQuat.clone().invert())
+        .normalize();
+
       fingers.push({
         obj: node,
         bindLocalQuat: node.quaternion.clone(),
-        bindCharQuat: node.getWorldQuaternion(new THREE.Quaternion()),
+        bindCharQuat,
+        localCurlAxis,
         side: isLeft ? 1 : -1,
         isThumb,
       });
     }
   }
 
-  // Attach optional 3D gym dumbbells to left & right hands
   let dumbbellL: THREE.Group | null = null;
   let dumbbellR: THREE.Group | null = null;
   if (options.attachProps !== false && bones.handL && bones.handR) {
     dumbbellL = createGymDumbbellProp();
     dumbbellR = createGymDumbbellProp();
-    // Compensate if model has cm internal scaling on bones (e.g. trainer.glb 0.01 scale on Hips)
-    const handWorldScaleL = bones.handL.obj.getWorldScale(new THREE.Vector3()).x || 1;
-    const handWorldScaleR = bones.handR.obj.getWorldScale(new THREE.Vector3()).x || 1;
-    dumbbellL.scale.setScalar(1 / handWorldScaleL);
-    dumbbellR.scale.setScalar(1 / handWorldScaleR);
-    bones.handL.obj.add(dumbbellL);
-    bones.handR.obj.add(dumbbellR);
+
+    const attachDumbbellToHand = (
+      db: THREE.Group,
+      handBone: CalibratedBone,
+      grip: ReturnType<typeof computeHandGripMetrics>
+    ) => {
+      const handScale = handBone.obj.getWorldScale(new THREE.Vector3()).x || 1;
+      db.scale.setScalar(1 / handScale);
+      // Place dumbbell handle dead-center inside palm grip!
+      const localGripPos = handBone.obj.worldToLocal(grip.gripCenterWorld.clone());
+      db.position.copy(localGripPos);
+      // Align dumbbell's local +X shaft along the hand's knuckle line (radial axis)
+      const localShaftDir = grip.radial
+        .clone()
+        .applyQuaternion(handBone.bindCharQuat.clone().invert())
+        .normalize();
+      db.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), localShaftDir);
+      handBone.obj.add(db);
+    };
+
+    attachDumbbellToHand(dumbbellL, bones.handL, gripL);
+    attachDumbbellToHand(dumbbellR, bones.handR, gripR);
   }
 
   const upperArmLen = bones.upperArmL!.bindCharPos.distanceTo(bones.lowerArmL!.bindCharPos);
   const lowerArmLen = bones.lowerArmL!.bindCharPos.distanceTo(
-    bones.handL ? bones.handL.bindCharPos : bones.lowerArmL!.bindCharPos.clone().add(new THREE.Vector3(0, -0.25, 0))
+    bones.handL
+      ? bones.handL.bindCharPos
+      : bones.lowerArmL!.bindCharPos.clone().add(new THREE.Vector3(0, -0.25, 0))
   );
   const thighLen = bones.thighL!.bindCharPos.distanceTo(bones.calfL!.bindCharPos);
   const calfLen = bones.calfL!.bindCharPos.distanceTo(
-    bones.footL ? bones.footL.bindCharPos : bones.calfL!.bindCharPos.clone().add(new THREE.Vector3(0, -0.43, 0))
+    bones.footL
+      ? bones.footL.bindCharPos
+      : bones.calfL!.bindCharPos.clone().add(new THREE.Vector3(0, -0.43, 0))
   );
   const ankleHeight = bones.footL ? Math.max(0.055, bones.footL.bindCharPos.y) : 0.08;
+  const torsoLen = Math.max(
+    0.42,
+    bones.upperArmL!.bindCharPos.y - bones.hips!.bindCharPos.y
+  );
 
   return {
     modelRoot: wrapper,
@@ -789,6 +889,7 @@ export function buildHumanoidRig(
     dumbbellR,
     metrics: {
       standingHipsY: bones.hips!.bindCharPos.y,
+      torsoLen,
       upperArmLen,
       lowerArmLen,
       thighLen,
@@ -828,7 +929,6 @@ function setBoneCharDeltaQuat(rig: HumanoidRig, slot: RigBoneSlot, charDelta: TH
     _targetCharQuat.copy(charDelta).multiply(b.bindCharQuat);
     b.obj.quaternion.copy(_parentCharQuat).invert().multiply(_targetCharQuat);
   } else {
-    // Express charDelta in parent's bind character frame so child spine/neck/head inherit parent pitch/yaw!
     const parentBindWorld = b.bindCharQuat.clone().multiply(b.bindLocalQuat.clone().invert());
     b.obj.quaternion
       .copy(parentBindWorld)
@@ -889,7 +989,7 @@ function solveArmIK(
   handTargetChar: THREE.Vector3,
   elbowPoleDir: THREE.Vector3,
   handForwardDir?: THREE.Vector3,
-  palmUpHint?: THREE.Vector3
+  dorsalNormalHint?: THREE.Vector3
 ) {
   const uSlot = side === 'L' ? 'upperArmL' : 'upperArmR';
   const lSlot = side === 'L' ? 'lowerArmL' : 'lowerArmR';
@@ -912,8 +1012,8 @@ function solveArmIK(
 
   if (rig.bones[hSlot]) {
     const fDir = handForwardDir ? handForwardDir.clone().normalize() : lowerDir;
-    const upHint = palmUpHint || new THREE.Vector3(0, 1, 0);
-    aimLimbBone(rig, hSlot, fDir, upHint);
+    const dorsalHint = dorsalNormalHint || new THREE.Vector3(0, 1, 0);
+    aimLimbBone(rig, hSlot, fDir, dorsalHint);
   }
 }
 
@@ -945,9 +1045,7 @@ function solveLegIK(
 
   if (rig.bones[fSlot]) {
     const sign = side === 'L' ? 1 : -1;
-    const fDir =
-      footForwardDir ||
-      new THREE.Vector3(sign * 0.14, -0.32, 0.94).normalize();
+    const fDir = footForwardDir || new THREE.Vector3(sign * 0.14, -0.32, 0.94).normalize();
     aimLimbBone(rig, fSlot, fDir, new THREE.Vector3(0, 1, 0));
   }
 }
@@ -959,19 +1057,18 @@ function setArmFK(
   elbowBendRad: number,
   elbowPoleDir: THREE.Vector3,
   handDir?: THREE.Vector3,
-  handUp?: THREE.Vector3
+  handDorsal?: THREE.Vector3
 ) {
   const uSlot = side === 'L' ? 'upperArmL' : 'upperArmR';
   const lSlot = side === 'L' ? 'lowerArmL' : 'lowerArmR';
   const hSlot = side === 'L' ? 'handL' : 'handR';
 
   const u = upperDir.clone().normalize();
-  let h = new THREE.Vector3().crossVectors(elbowPoleDir, u);
-  if (h.lengthSq() < 1e-5) h = new THREE.Vector3(1, 0, 0);
-  h.normalize();
-  const n = new THREE.Vector3().crossVectors(u, h).normalize(); // points toward elbow pole
+  let w = new THREE.Vector3().crossVectors(u, elbowPoleDir);
+  if (w.lengthSq() < 1e-5) w = new THREE.Vector3(1, 0, 0);
+  w.normalize();
+  const n = new THREE.Vector3().crossVectors(w, u).normalize();
 
-  // Forearm bends away from elbow back-pole by elbowBendRad
   const lowerDir = u
     .clone()
     .multiplyScalar(Math.cos(elbowBendRad))
@@ -981,7 +1078,8 @@ function setArmFK(
   aimLimbBone(rig, uSlot, u, n);
   aimLimbBone(rig, lSlot, lowerDir, n);
   if (rig.bones[hSlot]) {
-    aimLimbBone(rig, hSlot, handDir || lowerDir, handUp || new THREE.Vector3(0, 1, 0));
+    const sign = side === 'L' ? 1 : -1;
+    aimLimbBone(rig, hSlot, handDir || lowerDir, handDorsal || new THREE.Vector3(sign, 0.3, 0));
   }
 }
 
@@ -998,12 +1096,11 @@ function setLegFK(
   const fSlot = side === 'L' ? 'footL' : 'footR';
 
   const u = thighDir.clone().normalize();
-  let h = new THREE.Vector3().crossVectors(kneePoleDir, u);
-  if (h.lengthSq() < 1e-5) h = new THREE.Vector3(1, 0, 0);
-  h.normalize();
-  const n = new THREE.Vector3().crossVectors(u, h).normalize(); // points toward knee front pole
+  let w = new THREE.Vector3().crossVectors(u, kneePoleDir);
+  if (w.lengthSq() < 1e-5) w = new THREE.Vector3(1, 0, 0);
+  w.normalize();
+  const n = new THREE.Vector3().crossVectors(w, u).normalize();
 
-  // Shin bends backward away from knee front pole
   const calfDir = u
     .clone()
     .multiplyScalar(Math.cos(kneeBendRad))
@@ -1013,22 +1110,17 @@ function setLegFK(
   aimLimbBone(rig, tSlot, u, n);
   aimLimbBone(rig, cSlot, calfDir, n);
   if (rig.bones[fSlot]) {
-    const defaultFoot = calfDir
-      .clone()
-      .applyAxisAngle(h, -1.25)
-      .normalize();
+    const defaultFoot = calfDir.clone().applyAxisAngle(w, 1.25).normalize();
     aimLimbBone(rig, fSlot, footDir || defaultFoot, new THREE.Vector3(0, 1, 0));
   }
 }
 
 function applyFingerCurl(rig: HumanoidRig, curlAmount: number) {
-  // curlAmount: 0 = open flat palm, 0.25 = natural relaxed hand, 0.85 = closed athletic fist
   for (const f of rig.fingers) {
     f.obj.quaternion.copy(f.bindLocalQuat);
     if (Math.abs(curlAmount) > 0.01) {
-      // Local curl around bone hinge; gentle inward curl without twisting mesh
-      const angle = f.isThumb ? curlAmount * 0.35 : curlAmount * 0.62;
-      const qCurl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, f.side * -1), angle);
+      const angle = f.isThumb ? curlAmount * 0.55 : curlAmount * 1.18;
+      const qCurl = new THREE.Quaternion().setFromAxisAngle(f.localCurlAxis, angle);
       f.obj.quaternion.multiply(qCurl);
     }
   }
@@ -1047,9 +1139,64 @@ function resetRigToBind(rig: HumanoidRig) {
 }
 
 /**
- * Drives any calibrated HumanoidRig across all 12 FitForge clips & 8 biomechanical variants
- * with analytical 2-bone IK grounding, realistic joint poles, finger articulation, and 3D dumbbell props.
+ * Helper for straight-plank lower body (pushups, planks, burpee pushup phase):
+ * Places pelvis along a rigid straight line pivoting from the grounded toes/ankles,
+ * with locked straight knees (zero knee sag onto the floor!) and toes dorsiflexed on Y=0.
  */
+function applyRigidPlankBody(
+  rig: HumanoidRig,
+  shoulderHeightAboveFloor: number,
+  ankleZ = -0.80,
+  ankleY = 0.14
+) {
+  const m = rig.metrics;
+  const legLen = m.thighLen + m.calfLen; // ~0.89m
+  const bodyLen = legLen + m.torsoLen;   // ~1.37m
+
+  const sinAlpha = THREE.MathUtils.clamp(
+    (shoulderHeightAboveFloor - ankleY) / bodyLen,
+    0.08,
+    0.65
+  );
+  const alpha = Math.asin(sinAlpha);
+  const cosAlpha = Math.cos(alpha);
+
+  // Target hip-socket height along the straight ankle -> shoulder line
+  const hipSocketY = ankleY + legLen * sinAlpha;
+  const hipSocketZ = ankleZ + legLen * cosAlpha;
+  const plankPitch = Math.PI / 2 - alpha;
+
+  // Compensate for bind-pose offset between pelvis/Hips origin and actual thigh socket (e.g. trainer.glb +0.07m Z)
+  let offsetY = 0;
+  let offsetZ = 0;
+  if (rig.bones.hips && rig.bones.thighL) {
+    const bindDelta = rig.bones.thighL.bindCharPos.clone().sub(rig.bones.hips.bindCharPos);
+    bindDelta.x = 0;
+    bindDelta.applyEuler(new THREE.Euler(plankPitch, 0, 0, 'YXZ'));
+    offsetY = bindDelta.y;
+    offsetZ = bindDelta.z;
+  }
+
+  const hipsY = hipSocketY - offsetY;
+  const hipsZ = hipSocketZ - offsetZ;
+
+  setHipsCharPosition(rig, 0, hipsY, hipsZ);
+  setBoneCharEuler(rig, 'hips', plankPitch, 0, 0);
+  setBoneCharEuler(rig, 'spine1', 0, 0, 0);
+  setBoneCharEuler(rig, 'spine2', 0, 0, 0);
+  setBoneCharEuler(rig, 'spine3', 0, 0, 0);
+
+  const legDirL = new THREE.Vector3(0.03, -sinAlpha, -cosAlpha).normalize();
+  const legDirR = new THREE.Vector3(-0.03, -sinAlpha, -cosAlpha).normalize();
+  const kneeDownNormal = new THREE.Vector3(0, -cosAlpha, sinAlpha).normalize();
+  const footPlantDir = new THREE.Vector3(0, -0.88, 0.48).normalize();
+
+  setLegFK(rig, 'L', legDirL, 0.02, kneeDownNormal, footPlantDir);
+  setLegFK(rig, 'R', legDirR, 0.02, kneeDownNormal, footPlantDir);
+
+  return { alpha, hipsY, hipsZ, shoulderZ: hipSocketZ + m.torsoLen * cosAlpha };
+}
+
 export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): RigPoseMetrics {
   resetRigToBind(rig);
   getRootWorldQuat(rig);
@@ -1059,17 +1206,16 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
   const m = rig.metrics;
 
   const wave = Math.sin(t * 3.1);
-  const depth = 0.5 + 0.5 * wave; // 0..1 smooth sinusoidal cycle
+  const depth = 0.5 + 0.5 * wave; // 0 = top of rep, 1 = bottom of rep
   let contraction = depth;
   let usesWeights = false;
   let fingerCurl = 0.24;
 
   // -------------------------------------------------------------------------
-  // 1. PUSH-UP / DIAMOND PUSH-UP / PIKE PUSH-UP / DIPS (Grounded 2-Bone IK)
+  // 1. PUSH-UP / DIAMOND PUSH-UP / PIKE PUSH-UP / DIPS
   // -------------------------------------------------------------------------
   if (clip === 'pushup' || clip === 'diamond_pushup') {
     if (variant === 'tricep_ext') {
-      // Bench / Floor Tricep Dips: upright torso, hands planted behind hips, knees bent ahead
       contraction = 1 - depth;
       fingerCurl = 0.05;
       const dipY = THREE.MathUtils.lerp(0.56, 0.30, depth);
@@ -1085,17 +1231,18 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
         'L',
         new THREE.Vector3(0.23, 0.24, -0.16),
         new THREE.Vector3(0.15, 0.25, -1),
-        new THREE.Vector3(0, 0, 1)
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(0, 1, 0)
       );
       solveArmIK(
         rig,
         'R',
         new THREE.Vector3(-0.23, 0.24, -0.16),
         new THREE.Vector3(-0.15, 0.25, -1),
-        new THREE.Vector3(0, 0, 1)
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(0, 1, 0)
       );
     } else if (variant === 'overhead_push') {
-      // Pike Push-up: high inverted-V hip pike targeting anterior & lateral deltoids
       contraction = depth;
       fingerCurl = 0.02;
       const hipsY = THREE.MathUtils.lerp(0.84, 0.72, depth);
@@ -1112,75 +1259,63 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
         'L',
         new THREE.Vector3(0.30, 0.04, 0.42),
         new THREE.Vector3(0.65, 0.25, -0.7),
-        new THREE.Vector3(0, 0, 1)
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(0, 1, 0)
       );
       solveArmIK(
         rig,
         'R',
         new THREE.Vector3(-0.30, 0.04, 0.42),
         new THREE.Vector3(-0.65, 0.25, -0.7),
-        new THREE.Vector3(0, 0, 1)
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(0, 1, 0)
       );
     } else {
-      // Standard / Wide / Diamond Push-up: rigid plank line, palms & toes anchored on floor
+      // STRICT STRAIGHT-PLANK PUSH-UP (Zero knee sag! Rigid line from ankle -> knee -> hip -> shoulder -> head!)
       const isNarrow = clip === 'diamond_pushup' || variant === 'narrow_press';
       const isWide = variant === 'wide_press';
-      contraction = 1 - depth * 0.35; // Strong peak tension pushing out of bottom
-      fingerCurl = 0.02;
+      contraction = 0.35 + 0.65 * depth;
+      fingerCurl = 0.0; // Open flat palms pressing floor
 
-      const hipsY = THREE.MathUtils.lerp(0.42, 0.21, depth);
-      const plankPitch = THREE.MathUtils.lerp(1.26, 1.47, depth);
-      setHipsCharPosition(rig, 0, hipsY, -0.06);
-      setBoneCharEuler(rig, 'hips', plankPitch, 0, 0);
-      setBoneCharEuler(rig, 'spine1', -0.04, 0, 0);
-      setBoneCharEuler(rig, 'spine2', -0.03, 0, 0);
-      setBoneCharEuler(rig, 'head', -0.62, 0, 0);
+      const maxArmReach = (m.upperArmLen + m.lowerArmLen) * 0.95;
+      const topShoulderY = Math.min(0.56, maxArmReach + 0.04);
+      const botShoulderY = 0.28;
+      const shoulderY = THREE.MathUtils.lerp(topShoulderY, botShoulderY, depth);
 
-      // Feet anchored behind on balls of feet, strictly parallel (never crossed!)
-      const footZ = -0.88;
-      solveLegIK(
-        rig,
-        'L',
-        new THREE.Vector3(0.13, 0.11, footZ),
-        new THREE.Vector3(0.04, -1, 0.15),
-        new THREE.Vector3(0, -0.95, 0.25)
-      );
-      solveLegIK(
-        rig,
-        'R',
-        new THREE.Vector3(-0.13, 0.11, footZ),
-        new THREE.Vector3(-0.04, -1, 0.15),
-        new THREE.Vector3(0, -0.95, 0.25)
-      );
+      const plank = applyRigidPlankBody(rig, shoulderY, -0.80, 0.14);
+      // Neutral cervical spine looking slightly ahead of hands on floor
+      setBoneCharEuler(rig, 'neck', -0.18, 0, 0);
+      setBoneCharEuler(rig, 'head', -0.32, 0, 0);
 
-      // Palms anchored flat on floor at chest Z; healthy 45° scapular elbow flare
-      const handX = isNarrow ? 0.11 : isWide ? 0.44 : 0.31;
-      const elbowOut = isNarrow ? 0.45 : isWide ? 1.0 : 0.72;
+      const handX = isNarrow ? 0.12 : isWide ? 0.43 : 0.31;
+      const handZ = 0.52;
+      const elbowOut = isNarrow ? 0.42 : isWide ? 0.95 : 0.68;
+
       solveArmIK(
         rig,
         'L',
-        new THREE.Vector3(handX, 0.04, 0.44),
-        new THREE.Vector3(elbowOut, 0.35, -0.85),
-        new THREE.Vector3(isNarrow ? -0.35 : 0, -0.05, 1),
+        new THREE.Vector3(handX, 0.04, handZ),
+        new THREE.Vector3(elbowOut, 0.35, -0.82),
+        new THREE.Vector3(isNarrow ? -0.32 : 0.05, 0, 1),
         new THREE.Vector3(0, 1, 0)
       );
       solveArmIK(
         rig,
         'R',
-        new THREE.Vector3(-handX, 0.04, 0.44),
-        new THREE.Vector3(-elbowOut, 0.35, -0.85),
-        new THREE.Vector3(isNarrow ? 0.35 : 0, -0.05, 1),
+        new THREE.Vector3(-handX, 0.04, handZ),
+        new THREE.Vector3(-elbowOut, 0.35, -0.82),
+        new THREE.Vector3(isNarrow ? 0.32 : -0.05, 0, 1),
         new THREE.Vector3(0, 1, 0)
       );
+      void plank;
     }
   }
 
   // -------------------------------------------------------------------------
-  // 2. SQUAT & ROMANIAN DEADLIFT HINGE (Feet Locked Flat via 2-Bone IK)
+  // 2. SQUAT & ROMANIAN DEADLIFT HINGE
   // -------------------------------------------------------------------------
   else if (clip === 'squat') {
     if (variant === 'hinge') {
-      // Romanian Deadlift (RDL) with 3D Dumbbells
       usesWeights = true;
       fingerCurl = 0.85;
       contraction = depth;
@@ -1197,11 +1332,9 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
       solveLegIK(rig, 'L', new THREE.Vector3(0.15, m.ankleHeight, 0.02), new THREE.Vector3(0.08, 0.1, 1));
       solveLegIK(rig, 'R', new THREE.Vector3(-0.15, m.ankleHeight, 0.02), new THREE.Vector3(-0.08, 0.1, 1));
 
-      // Arms hang vertically holding dumbbells tracking close to shins
       setArmFK(rig, 'L', new THREE.Vector3(0.06, -1, 0.08), 0.12, new THREE.Vector3(0.25, 0, -1));
       setArmFK(rig, 'R', new THREE.Vector3(-0.06, -1, 0.08), 0.12, new THREE.Vector3(-0.25, 0, -1));
     } else {
-      // Deep Athletic Squat: feet planted shoulder-width, knees tracking over toes
       contraction = depth;
       fingerCurl = 0.45;
 
@@ -1229,7 +1362,6 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
         new THREE.Vector3(-0.22, -0.32, 0.92)
       );
 
-      // Counterbalance arms reaching cleanly forward into athletic prayer/guard
       const armReach = THREE.MathUtils.lerp(0.15, 1.15, depth);
       setArmFK(
         rig,
@@ -1249,7 +1381,7 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
   }
 
   // -------------------------------------------------------------------------
-  // 3. SPLIT LUNGE / BULGARIAN SPLIT SQUAT (Split-Stance 2-Bone IK + Dumbbells)
+  // 3. SPLIT LUNGE / BULGARIAN SPLIT SQUAT
   // -------------------------------------------------------------------------
   else if (clip === 'lunge') {
     usesWeights = true;
@@ -1262,7 +1394,6 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
     setBoneCharEuler(rig, 'spine2', 0.06, 0, 0);
     setBoneCharEuler(rig, 'head', -0.10, 0, 0);
 
-    // Left leg planted forward, Right leg anchored back on ball of foot
     solveLegIK(rig, 'L', new THREE.Vector3(0.14, m.ankleHeight, 0.42), new THREE.Vector3(0.08, 0.2, 1));
     solveLegIK(
       rig,
@@ -1272,17 +1403,15 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
       new THREE.Vector3(0, -0.8, 0.6)
     );
 
-    // Dumbbells held steady vertically at sides
     setArmFK(rig, 'L', new THREE.Vector3(0.14, -1, 0.03), 0.18, new THREE.Vector3(0.3, 0, -1));
     setArmFK(rig, 'R', new THREE.Vector3(-0.14, -1, 0.03), 0.18, new THREE.Vector3(-0.3, 0, -1));
   }
 
   // -------------------------------------------------------------------------
-  // 4. FOREARM PLANK (+ SUPERMAN PULL & DOWNWARD DOG VARIANTS)
+  // 4. FOREARM PLANK (+ SUPERMAN PULL & DOWNWARD DOG)
   // -------------------------------------------------------------------------
   else if (clip === 'plank') {
     if (variant === 'row_pull') {
-      // Prone Superman Back Extension & Lat Pull
       contraction = depth;
       fingerCurl = 0.2;
       setHipsCharPosition(rig, 0, 0.11, -0.05);
@@ -1291,91 +1420,100 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
       setBoneCharEuler(rig, 'spine2', -0.12 - depth * 0.20, 0, 0);
       setBoneCharEuler(rig, 'head', -0.35, 0, 0);
 
-      setLegFK(rig, 'L', new THREE.Vector3(0.12, -0.10 - depth * 0.18, -1), 0.08, new THREE.Vector3(0, -1, 0));
-      setLegFK(rig, 'R', new THREE.Vector3(-0.12, -0.10 - depth * 0.18, -1), 0.08, new THREE.Vector3(0, -1, 0));
+      setLegFK(rig, 'L', new THREE.Vector3(0.12, -0.10 - depth * 0.18, -1), 0.05, new THREE.Vector3(0, -1, 0));
+      setLegFK(rig, 'R', new THREE.Vector3(-0.12, -0.10 - depth * 0.18, -1), 0.05, new THREE.Vector3(0, -1, 0));
 
       const pullBack = THREE.MathUtils.lerp(0.85, -0.15, depth);
       setArmFK(rig, 'L', new THREE.Vector3(0.65, 0.22, pullBack), 0.35 + depth * 1.1, new THREE.Vector3(0.8, 0, -0.6));
       setArmFK(rig, 'R', new THREE.Vector3(-0.65, 0.22, pullBack), 0.35 + depth * 1.1, new THREE.Vector3(-0.8, 0, -0.6));
+    } else if (variant === 'overhead_push') {
+      const dogAmt = depth;
+      contraction = 0.65 + 0.35 * dogAmt;
+      fingerCurl = 0.05;
+      const hipsY = THREE.MathUtils.lerp(0.32, 0.80, dogAmt);
+      setHipsCharPosition(rig, 0, hipsY, -0.05);
+      setBoneCharEuler(rig, 'hips', THREE.MathUtils.lerp(1.40, 2.02, dogAmt), 0, 0);
+      setBoneCharEuler(rig, 'head', -0.35, 0, 0);
+
+      solveLegIK(rig, 'L', new THREE.Vector3(0.14, 0.10, -0.78 + dogAmt * 0.18), new THREE.Vector3(0.04, 0.3, 1));
+      solveLegIK(rig, 'R', new THREE.Vector3(-0.14, 0.10, -0.78 + dogAmt * 0.18), new THREE.Vector3(-0.04, 0.3, 1));
+      solveArmIK(rig, 'L', new THREE.Vector3(0.26, 0.04, 0.50), new THREE.Vector3(0.35, 0.2, -0.8), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
+      solveArmIK(rig, 'R', new THREE.Vector3(-0.26, 0.04, 0.50), new THREE.Vector3(-0.35, 0.2, -0.8), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
     } else {
-      // Forearm Plank (or Plank-to-Downward-Dog mobility)
-      const dogAmt = variant === 'overhead_push' ? depth : 0;
+      // Strict Rigid Forearm Plank (straight knees off floor, elbows & forearms grounded parallel!)
       contraction = 0.72 + 0.28 * Math.sin(t * 5.0);
       fingerCurl = 0.55;
 
-      const hipsY = THREE.MathUtils.lerp(0.30 + Math.sin(t * 2.4) * 0.006, 0.80, dogAmt);
-      const pitch = THREE.MathUtils.lerp(1.38, 2.02, dogAmt);
-      setHipsCharPosition(rig, 0, hipsY, -0.05);
-      setBoneCharEuler(rig, 'hips', pitch, 0, 0);
-      setBoneCharEuler(rig, 'head', THREE.MathUtils.lerp(-0.55, -0.35, dogAmt), 0, 0);
+      const shoulderY = 0.28 + Math.sin(t * 2.4) * 0.005;
+      applyRigidPlankBody(rig, shoulderY, -0.80, 0.12);
+      setBoneCharEuler(rig, 'neck', -0.15, 0, 0);
+      setBoneCharEuler(rig, 'head', -0.25, 0, 0);
 
-      solveLegIK(
+      // Upper arms drop straight down to elbows on mat, forearms point forward (+Z) flat on mat
+      setArmFK(
         rig,
         'L',
-        new THREE.Vector3(0.13, 0.10, -0.86 + dogAmt * 0.24),
-        new THREE.Vector3(0.04, -1, 0.2),
-        new THREE.Vector3(0, -0.95, 0.25)
+        new THREE.Vector3(0.06, -0.99, -0.05),
+        1.54,
+        new THREE.Vector3(0.12, -0.1, -1),
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(1, 0.2, 0)
       );
-      solveLegIK(
+      setArmFK(
         rig,
         'R',
-        new THREE.Vector3(-0.13, 0.10, -0.86 + dogAmt * 0.24),
-        new THREE.Vector3(-0.04, -1, 0.2),
-        new THREE.Vector3(0, -0.95, 0.25)
-      );
-
-      // Elbows planted directly under shoulders, hands forward on mat
-      solveArmIK(
-        rig,
-        'L',
-        new THREE.Vector3(0.22, 0.04, 0.62 - dogAmt * 0.18),
-        new THREE.Vector3(0.28, -0.6, -0.4),
-        new THREE.Vector3(0, 0, 1)
-      );
-      solveArmIK(
-        rig,
-        'R',
-        new THREE.Vector3(-0.22, 0.04, 0.62 - dogAmt * 0.18),
-        new THREE.Vector3(-0.28, -0.6, -0.4),
-        new THREE.Vector3(0, 0, 1)
+        new THREE.Vector3(-0.06, -0.99, -0.05),
+        1.54,
+        new THREE.Vector3(-0.12, -0.1, -1),
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(-1, 0.2, 0)
       );
     }
   }
 
   // -------------------------------------------------------------------------
-  // 5. MOUNTAIN CLIMBER (High-Cadence Alternating Knee Drives, Grounded Hands)
+  // 5. MOUNTAIN CLIMBER (Rigid High-Plank + Alternating High Knee Drives)
   // -------------------------------------------------------------------------
   else if (clip === 'mountain_climber') {
     const drive = Math.sin(t * 6.4);
     const lDrive = Math.max(0, drive);
     const rDrive = Math.max(0, -drive);
     contraction = Math.max(lDrive, rDrive);
-    fingerCurl = 0.02;
+    fingerCurl = 0.0;
 
-    setHipsCharPosition(rig, 0, 0.43 + Math.abs(drive) * 0.025, -0.05);
-    setBoneCharEuler(rig, 'hips', 1.25, drive * 0.06, 0);
-    setBoneCharEuler(rig, 'spine1', 0.08, 0, 0);
-    setBoneCharEuler(rig, 'head', -0.58, 0, 0);
+    applyRigidPlankBody(rig, 0.52 + Math.abs(drive) * 0.02, -0.78, 0.12);
+    setBoneCharEuler(rig, 'hips', 1.24, drive * 0.06, 0);
+    setBoneCharEuler(rig, 'neck', -0.18, 0, 0);
+    setBoneCharEuler(rig, 'head', -0.30, 0, 0);
 
-    // Hands locked firmly on mat
-    solveArmIK(rig, 'L', new THREE.Vector3(0.28, 0.04, 0.46), new THREE.Vector3(0.55, 0.3, -0.8), new THREE.Vector3(0, 0, 1));
-    solveArmIK(rig, 'R', new THREE.Vector3(-0.28, 0.04, 0.46), new THREE.Vector3(-0.55, 0.3, -0.8), new THREE.Vector3(0, 0, 1));
-
-    // Alternating knee drive toward chest while opposite foot anchors behind
-    solveLegIK(
+    solveArmIK(
       rig,
       'L',
-      new THREE.Vector3(0.13, 0.10 + lDrive * 0.12, -0.86 + lDrive * 0.72),
-      new THREE.Vector3(0.08, -0.9, 0.35),
-      new THREE.Vector3(0, -0.9, 0.3)
+      new THREE.Vector3(0.30, 0.04, 0.52),
+      new THREE.Vector3(0.55, 0.35, -0.8),
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(0, 1, 0)
     );
-    solveLegIK(
+    solveArmIK(
       rig,
       'R',
-      new THREE.Vector3(-0.13, 0.10 + rDrive * 0.12, -0.86 + rDrive * 0.72),
-      new THREE.Vector3(-0.08, -0.9, 0.35),
-      new THREE.Vector3(0, -0.9, 0.3)
+      new THREE.Vector3(-0.30, 0.04, 0.52),
+      new THREE.Vector3(-0.55, 0.35, -0.8),
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(0, 1, 0)
     );
+
+    // Driving leg flexes hip forward & knee tightly while trailing leg stays straight!
+    if (lDrive > 0.02) {
+      const hipFlex = lDrive * 1.45;
+      const dir = new THREE.Vector3(0.05, -0.32 - lDrive * 0.25, -0.95 + hipFlex).normalize();
+      setLegFK(rig, 'L', dir, lDrive * 1.75, new THREE.Vector3(0.06, -0.8, 0.6));
+    }
+    if (rDrive > 0.02) {
+      const hipFlex = rDrive * 1.45;
+      const dir = new THREE.Vector3(-0.05, -0.32 - rDrive * 0.25, -0.95 + hipFlex).normalize();
+      setLegFK(rig, 'R', dir, rDrive * 1.75, new THREE.Vector3(-0.06, -0.8, 0.6));
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -1392,7 +1530,6 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
     setBoneCharEuler(rig, 'spine3', depth * 0.18, 0, 0);
     setBoneCharEuler(rig, 'head', 0.22 + depth * 0.18, 0, 0);
 
-    // Knees bent 90° with soles planted on floor
     solveLegIK(
       rig,
       'L',
@@ -1408,17 +1545,15 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
       new THREE.Vector3(0, -0.2, 1)
     );
 
-    // Hands cradling sides of head, elbows flared cleanly outward
     const headPos = getBoneCharPosition(rig, 'head');
     solveArmIK(rig, 'L', headPos.clone().add(new THREE.Vector3(0.13, 0.02, 0.02)), new THREE.Vector3(1, 0.35, 0.2));
     solveArmIK(rig, 'R', headPos.clone().add(new THREE.Vector3(-0.13, 0.02, 0.02)), new THREE.Vector3(-1, 0.35, 0.2));
   }
 
   // -------------------------------------------------------------------------
-  // 7. GLUTE BRIDGE (Supine Hip Extension with Anchored Shoulders & Feet)
+  // 7. GLUTE BRIDGE
   // -------------------------------------------------------------------------
   else if (clip === 'glute_bridge') {
-    // Smooth plateau at peak glute squeeze
     const bridgeLift = Math.pow(depth, 0.75);
     contraction = bridgeLift;
     fingerCurl = 0.05;
@@ -1427,12 +1562,10 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
     const hipPitch = -Math.PI / 2 + bridgeLift * 0.38;
     setHipsCharPosition(rig, 0, hipsY, -0.05);
     setBoneCharEuler(rig, 'hips', hipPitch, 0, 0);
-    // Counter-angle upper spine so upper back stays resting on the mat
     setBoneCharEuler(rig, 'spine1', -bridgeLift * 0.18, 0, 0);
     setBoneCharEuler(rig, 'spine2', -bridgeLift * 0.20, 0, 0);
     setBoneCharEuler(rig, 'head', 0.24, 0, 0);
 
-    // Feet planted firmly ahead on mat
     solveLegIK(
       rig,
       'L',
@@ -1448,35 +1581,44 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
       new THREE.Vector3(0, -0.2, 1)
     );
 
-    // Arms resting alongside hips pressing palms flat into mat
     solveArmIK(rig, 'L', new THREE.Vector3(0.32, 0.04, 0.02), new THREE.Vector3(0.6, 0.1, -0.6));
     solveArmIK(rig, 'R', new THREE.Vector3(-0.32, 0.04, 0.02), new THREE.Vector3(-0.6, 0.1, -0.6));
   }
 
   // -------------------------------------------------------------------------
-  // 8. FULL-BODY EXPLOSIVE BURPEE (4-Phase Continuous Athletic Cycle)
+  // 8. FULL-BODY EXPLOSIVE BURPEE
   // -------------------------------------------------------------------------
   else if (clip === 'burpee') {
     const cycle = ((t * 0.55) % 1 + 1) % 1;
 
     if (cycle < 0.50) {
-      // Phase A: Plank + Push-up rep on floor
       const pushSub = Math.sin((cycle / 0.50) * Math.PI);
       contraction = pushSub;
-      fingerCurl = 0.02;
+      fingerCurl = 0.0;
 
-      const hipsY = THREE.MathUtils.lerp(0.42, 0.22, pushSub);
-      setHipsCharPosition(rig, 0, hipsY, -0.05);
-      setBoneCharEuler(rig, 'hips', THREE.MathUtils.lerp(1.26, 1.45, pushSub), 0, 0);
-      setBoneCharEuler(rig, 'head', -0.58, 0, 0);
+      const shoulderY = THREE.MathUtils.lerp(0.52, 0.24, pushSub);
+      applyRigidPlankBody(rig, shoulderY, -0.80, 0.12);
+      setBoneCharEuler(rig, 'neck', -0.18, 0, 0);
+      setBoneCharEuler(rig, 'head', -0.30, 0, 0);
 
-      solveLegIK(rig, 'L', new THREE.Vector3(0.14, 0.11, -0.86), new THREE.Vector3(0.04, -1, 0.15));
-      solveLegIK(rig, 'R', new THREE.Vector3(-0.14, 0.11, -0.86), new THREE.Vector3(-0.04, -1, 0.15));
-      solveArmIK(rig, 'L', new THREE.Vector3(0.31, 0.04, 0.44), new THREE.Vector3(0.7, 0.35, -0.85));
-      solveArmIK(rig, 'R', new THREE.Vector3(-0.31, 0.04, 0.44), new THREE.Vector3(-0.7, 0.35, -0.85));
+      solveArmIK(
+        rig,
+        'L',
+        new THREE.Vector3(0.31, 0.04, 0.52),
+        new THREE.Vector3(0.68, 0.35, -0.82),
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(0, 1, 0)
+      );
+      solveArmIK(
+        rig,
+        'R',
+        new THREE.Vector3(-0.31, 0.04, 0.52),
+        new THREE.Vector3(-0.68, 0.35, -0.82),
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(0, 1, 0)
+      );
     } else {
-      // Phase B: Snap into crouch -> Explosive vertical jump with overhead reach -> Land
-      const sub = (cycle - 0.50) / 0.50; // 0..1
+      const sub = (cycle - 0.50) / 0.50;
       const jumpArc = Math.sin(sub * Math.PI);
       contraction = jumpArc;
       fingerCurl = 0.15;
@@ -1506,7 +1648,7 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
   }
 
   // -------------------------------------------------------------------------
-  // 9. BIOMECHANICAL RUNNING / SPRINT GAIT CYCLE (HeroRunner3D & Cardio Jog)
+  // 9. BIOMECHANICAL RUNNING / SPRINT GAIT CYCLE
   // -------------------------------------------------------------------------
   else if (clip === 'jog') {
     const isSprint = Boolean(input.sprintMode);
@@ -1516,9 +1658,8 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
     const cosP = Math.cos(phase);
 
     contraction = 0.55 + 0.45 * Math.abs(sinP);
-    fingerCurl = 0.85; // Closed sprinter fists
+    fingerCurl = 0.85;
 
-    // Double-frequency vertical center-of-mass bounce & forward sprint lean
     const bounce = Math.abs(Math.sin(phase)) * (isSprint ? 0.055 : 0.038);
     const forwardLean = isSprint ? 0.22 : 0.13;
     const pelvisYaw = -sinP * (isSprint ? 0.14 : 0.09);
@@ -1526,16 +1667,13 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
 
     setHipsCharPosition(rig, 0, m.standingHipsY - 0.03 + bounce, 0);
     setBoneCharEuler(rig, 'hips', forwardLean * 0.55, pelvisYaw, pelvisRoll);
-    // Thoracic counter-rotation stabilizes upper body opposite to driving hip
     setBoneCharEuler(rig, 'spine1', forwardLean * 0.25, -pelvisYaw * 0.8, -pelvisRoll * 0.5);
     setBoneCharEuler(rig, 'spine2', forwardLean * 0.20, -pelvisYaw * 0.85, 0);
     setBoneCharEuler(rig, 'head', -forwardLean * 0.72, pelvisYaw * 0.25, 0);
 
-    // Multi-phase leg kinematics (hip extension + high swing heel-recovery knee flexion)
     const applyRunLeg = (side: 'L' | 'R', p: number) => {
       const sign = side === 'L' ? 1 : -1;
       const hipSwing = Math.sin(p) * (isSprint ? 0.78 : 0.58);
-      // High knee flexion during forward swing recovery (cos(p) > 0), slight stance cushion otherwise
       const swingRecovery = Math.max(0, Math.cos(p - 0.35));
       const stanceFlex = Math.max(0, -Math.cos(p)) * 0.22;
       const kneeBend = 0.16 + Math.pow(swingRecovery, 1.25) * (isSprint ? 1.58 : 1.22) + stanceFlex;
@@ -1546,20 +1684,18 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
         Math.sin(hipSwing)
       ).normalize();
 
-      // Ankle plantarflexion at toe-off, dorsiflexion during forward knee drive
-      const ankleAngle = -1.32 + Math.sin(p - 0.5) * 0.38;
-      const calfHinge = new THREE.Vector3(1, 0, 0);
+      const ankleAngle = 1.25 - Math.sin(p - 0.5) * 0.35;
       const kneePole = new THREE.Vector3(sign * 0.06, 0.1, 1);
 
       const u = thighDir;
-      const h = new THREE.Vector3().crossVectors(kneePole, u).normalize();
-      const n = new THREE.Vector3().crossVectors(u, h).normalize();
+      const w = new THREE.Vector3().crossVectors(u, kneePole).normalize();
+      const n = new THREE.Vector3().crossVectors(w, u).normalize();
       const calfDir = u
         .clone()
         .multiplyScalar(Math.cos(kneeBend))
         .addScaledVector(n, -Math.sin(kneeBend))
         .normalize();
-      const footDir = calfDir.clone().applyAxisAngle(calfHinge, ankleAngle).normalize();
+      const footDir = calfDir.clone().applyAxisAngle(w, ankleAngle).normalize();
 
       setLegFK(rig, side, thighDir, kneeBend, kneePole, footDir);
     };
@@ -1567,10 +1703,8 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
     applyRunLeg('L', phase);
     applyRunLeg('R', phase + Math.PI);
 
-    // Counter-swinging 90° pumping arms (cheek-to-hip pocket)
     const applyRunArm = (side: 'L' | 'R', p: number) => {
       const sign = side === 'L' ? 1 : -1;
-      // Left arm swings forward when Right leg swings forward (phase + PI)
       const armSwing = Math.sin(p + Math.PI) * (isSprint ? 0.82 : 0.62);
       const elbowFlex = (isSprint ? 1.52 : 1.35) + Math.sin(p + Math.PI) * 0.22;
       const upperDir = new THREE.Vector3(
@@ -1578,7 +1712,6 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
         -Math.cos(armSwing),
         Math.sin(armSwing)
       ).normalize();
-      // Tuck hands slightly inward toward centerline
       const elbowPole = new THREE.Vector3(sign * 0.38, -0.25, -0.9).normalize();
       setArmFK(rig, side, upperDir, elbowFlex, elbowPole);
     };
@@ -1588,10 +1721,9 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
   }
 
   // -------------------------------------------------------------------------
-  // 10. UPPER-BODY GYM LIFTS & DYNAMIC STRETCH FLOW (+ 3D DUMBBELL PROPS)
+  // 10. UPPER-BODY GYM LIFTS & STRETCH FLOW (+ 3D DUMBBELL PROPS)
   // -------------------------------------------------------------------------
   else if (clip === 'stretch_flow') {
-    // Ground feet cleanly in athletic shoulder-width stance
     const stanceBend = variant === 'row_pull' ? 0.58 : 0.04;
     setHipsCharPosition(
       rig,
@@ -1608,7 +1740,6 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
     solveLegIK(rig, 'R', new THREE.Vector3(-0.16, m.ankleHeight, 0.02), new THREE.Vector3(-0.1, 0.1, 1));
 
     if (variant === 'curl') {
-      // Standing Bicep / Hammer Curl with 3D Dumbbells
       usesWeights = true;
       fingerCurl = 0.88;
       contraction = depth;
@@ -1620,7 +1751,7 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
         curlFlex,
         new THREE.Vector3(0.22, -0.1, -1),
         undefined,
-        new THREE.Vector3(0, 1, 0)
+        new THREE.Vector3(0, -1, 0)
       );
       setArmFK(
         rig,
@@ -1629,10 +1760,9 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
         curlFlex,
         new THREE.Vector3(-0.22, -0.1, -1),
         undefined,
-        new THREE.Vector3(0, 1, 0)
+        new THREE.Vector3(0, -1, 0)
       );
     } else if (variant === 'tricep_ext') {
-      // Standing Tricep Pushdown / Extension with Dumbbells
       usesWeights = true;
       fingerCurl = 0.88;
       contraction = 1 - depth;
@@ -1640,29 +1770,15 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
       setArmFK(rig, 'L', new THREE.Vector3(0.12, -0.98, 0.14), extFlex, new THREE.Vector3(0.22, -0.1, -1));
       setArmFK(rig, 'R', new THREE.Vector3(-0.12, -0.98, 0.14), extFlex, new THREE.Vector3(-0.22, -0.1, -1));
     } else if (variant === 'overhead_push') {
-      // Standing Dumbbell Overhead Shoulder Press
       usesWeights = true;
       fingerCurl = 0.88;
       contraction = depth;
       const armElev = THREE.MathUtils.lerp(-0.18, 0.92, depth);
       const armOut = THREE.MathUtils.lerp(0.95, 0.28, depth);
       const elbowBend = THREE.MathUtils.lerp(1.62, 0.18, depth);
-      setArmFK(
-        rig,
-        'L',
-        new THREE.Vector3(armOut, armElev, 0.14),
-        elbowBend,
-        new THREE.Vector3(0.8, -0.5, -0.3)
-      );
-      setArmFK(
-        rig,
-        'R',
-        new THREE.Vector3(-armOut, armElev, 0.14),
-        elbowBend,
-        new THREE.Vector3(-0.8, -0.5, -0.3)
-      );
+      setArmFK(rig, 'L', new THREE.Vector3(armOut, armElev, 0.14), elbowBend, new THREE.Vector3(0.8, -0.5, -0.3));
+      setArmFK(rig, 'R', new THREE.Vector3(-armOut, armElev, 0.14), elbowBend, new THREE.Vector3(-0.8, -0.5, -0.3));
     } else if (variant === 'row_pull') {
-      // Bent-Over Dumbbell / Barbell Row
       usesWeights = true;
       fingerCurl = 0.88;
       contraction = depth;
@@ -1672,7 +1788,6 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
       setArmFK(rig, 'L', new THREE.Vector3(0.24, pullY, pullZ), elbowBend, new THREE.Vector3(0.45, 0.5, -0.8));
       setArmFK(rig, 'R', new THREE.Vector3(-0.24, pullY, pullZ), elbowBend, new THREE.Vector3(-0.45, 0.5, -0.8));
     } else if (variant === 'wide_press') {
-      // Standing Pectoral Chest Fly with Dumbbells
       usesWeights = true;
       fingerCurl = 0.85;
       contraction = depth;
@@ -1681,7 +1796,6 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
       setArmFK(rig, 'L', new THREE.Vector3(sweepX, -0.14, sweepZ), 0.36, new THREE.Vector3(0.6, -0.3, -0.8));
       setArmFK(rig, 'R', new THREE.Vector3(-sweepX, -0.14, sweepZ), 0.36, new THREE.Vector3(-0.6, -0.3, -0.8));
     } else {
-      // Dynamic Mobility & Thoracic Overhead Flow
       contraction = 0.4 + 0.4 * depth;
       fingerCurl = 0.12;
       setBoneCharEuler(rig, 'spine1', 0, wave * 0.12, wave * 0.14);
@@ -1736,7 +1850,6 @@ export function applyHumanoidRigPose(rig: HumanoidRig, input: RigPoseInput): Rig
       new THREE.Vector3(-0.12, -0.32 - heelRaise * 4, 0.94)
     );
 
-    // Relaxed natural athletic arms (never stiff T-pose or A-pose!)
     const armOut = 0.24 + breath * 0.015;
     setArmFK(
       rig,

@@ -86,7 +86,8 @@ export function TrainerStudio3D({
     action: 'load' | 'reset';
     url?: string;
     fileType?: 'glb' | 'fbx' | 'obj';
-  } | null>({ action: 'load', url: '/models/athlete.glb', fileType: 'glb' });
+  } | null>(null);
+  const selectedModelRef = useRef<ModelChoice>('athlete');
 
   const propsRef = useRef({
     clip,
@@ -132,6 +133,7 @@ export function TrainerStudio3D({
 
   const handleModelChoiceChange = (choice: ModelChoice) => {
     setSelectedModel(choice);
+    selectedModelRef.current = choice;
     setHoveredMuscle(null);
     if (choice === 'athlete') {
       setIsLoadingModel(true);
@@ -156,6 +158,7 @@ export function TrainerStudio3D({
     const fileType = ext === 'fbx' ? 'fbx' : ext === 'obj' ? 'obj' : 'glb';
     const url = URL.createObjectURL(file);
     setIsLoadingModel(true);
+    selectedModelRef.current = 'custom';
     modelCommandRef.current = { action: 'load', url, fileType };
     setSelectedModel('custom');
     setCustomModelName(file.name);
@@ -194,7 +197,7 @@ export function TrainerStudio3D({
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.75));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.02;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -238,11 +241,11 @@ export function TrainerStudio3D({
       manualOrbitActive = true;
     });
 
-    // Studio 3-Point Athletic Lighting Rig
-    const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x090a0f, 0.85);
+    // Studio 3-Point Athletic Lighting Rig (calibrated to preserve 3D muscle depth without blowing out highlights)
+    const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x090a0f, 0.72);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffedd5, 2.3);
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.65);
     keyLight.position.set(2.5, 4.4, 3.1);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
@@ -389,10 +392,12 @@ export function TrainerStudio3D({
     spine2.position.set(0, 0.16, 0);
     spine1.add(spine2);
 
-    const latsMesh = new THREE.Mesh(new THREE.ConeGeometry(0.235, 0.36, 20), pMuscles.back_lats);
-    latsMesh.rotation.x = Math.PI;
-    latsMesh.scale.set(1.18, 1.0, 0.6);
-    latsMesh.position.set(0, 0.12, -0.03);
+    const latsMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.195, 0.14, 0.26, 20),
+      pMuscles.back_lats
+    );
+    latsMesh.scale.set(1.12, 1.0, 0.68);
+    latsMesh.position.set(0, 0.08, -0.015);
     spine2.add(latsMesh);
 
     const spine3 = new THREE.Group();
@@ -547,6 +552,8 @@ export function TrainerStudio3D({
       attachProps: true,
       targetHeight: 1.78,
     })!;
+    // Hide stylized fallback while loading real 33k-vertex athlete.glb rig on startup!
+    proceduralRig.modelRoot.visible = selectedModelRef.current === 'procedural';
     scene.add(proceduralRig.modelRoot);
 
     // =========================================================================
@@ -664,6 +671,15 @@ export function TrainerStudio3D({
           onError
         );
       }
+    }
+
+    // React StrictMode-safe initial model load: runs cleanly on mount (and remount) without consuming a one-shot ref!
+    if (selectedModelRef.current === 'athlete') {
+      load3DModel('/models/athlete.glb', 'glb');
+    } else if (selectedModelRef.current === 'avatar_human') {
+      load3DModel('/models/trainer.glb', 'glb');
+    } else {
+      setIsLoadingModel(false);
     }
 
     // Raycaster for live 3D muscle hover inspection

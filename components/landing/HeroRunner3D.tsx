@@ -68,7 +68,7 @@ export function HeroRunner3D() {
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 1.04;
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.innerHTML = '';
@@ -88,7 +88,7 @@ export function HeroRunner3D() {
     const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x09090b, 0.85);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffedd5, 2.5);
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.75);
     keyLight.position.set(3.2, 5.0, 3.8);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;

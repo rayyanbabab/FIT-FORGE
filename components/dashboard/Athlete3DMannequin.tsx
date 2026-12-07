@@ -108,7 +108,7 @@ export function Athlete3DMannequin({
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.75));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.04;
 
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
@@ -146,7 +146,7 @@ export function Athlete3DMannequin({
     const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x090a0f, 0.85);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffedd5, 1.85);
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.55);
     keyLight.position.set(2.2, 3.6, 2.6);
     scene.add(keyLight);
 
