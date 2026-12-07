@@ -3,10 +3,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Maximize2, RotateCcw, Activity, ShieldCheck, Flame, User } from 'lucide-react';
-import { MuscleGroup } from '@/data/exerciseClipMap';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Maximize2, RotateCcw, Activity, Sparkles } from 'lucide-react';
+import type { MuscleGroup } from '@/data/exerciseClipMap';
+import {
+  buildHumanoidRig,
+  applyHumanoidRigPose,
+  updateReactiveMuscleMaterials,
+  applyThemeToReactiveMaterials,
+  type CharacterSkinTheme,
+  type HumanoidRig,
+} from '@/lib/characterRig';
 
 interface Athlete3DMannequinProps {
   dayName: string;
@@ -16,13 +25,13 @@ interface Athlete3DMannequinProps {
   readinessScore?: number;
 }
 
-const MUSCLE_NAMES_ID: Record<string, string> = {
+const MUSCLE_NAMES_ID: Record<MuscleGroup, string> = {
   chest: 'Dada (Pectoralis)',
   back_lats: 'Punggung (Latissimus)',
   shoulders: 'Bahu (Deltoideus)',
-  biceps: 'Lengan Depan (Biceps)',
-  triceps: 'Lengan Belakang (Triceps)',
-  forearms: 'Lengan Bawah',
+  biceps: 'Bisep (Biceps Brachii)',
+  triceps: 'Trisep (Triceps Brachii)',
+  forearms: 'Lengan Bawah (Forearms)',
   quads: 'Paha Depan (Quadriceps)',
   hamstrings: 'Paha Belakang (Hamstrings)',
   glutes: 'Bokong (Gluteus)',
@@ -39,13 +48,31 @@ export function Athlete3DMannequin({
 }: Athlete3DMannequinProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [activeView, setActiveView] = useState<'front' | 'back' | 'side'>('front');
-  const [hoveredMuscle, setHoveredMuscle] = useState<string | null>(null);
+  const [hoveredMuscle, setHoveredMuscle] = useState<MuscleGroup | null>(null);
   const [isRotating, setIsRotating] = useState(true);
+  const [skinTheme, setSkinTheme] = useState<CharacterSkinTheme>('athletic_warm');
 
-  // References to communicate with three.js render loop
-  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const controlsRef = useRef<OrbitControls | null>(null);
-  const materialsRef = useRef<Record<string, THREE.MeshStandardMaterial>>({});
+  const propsRef = useRef({
+    primaryMuscles,
+    secondaryMuscles,
+    isRotating,
+    activeView,
+    skinTheme,
+    hoveredMuscle,
+  });
+
+  useEffect(() => {
+    propsRef.current = {
+      primaryMuscles,
+      secondaryMuscles,
+      isRotating,
+      activeView,
+      skinTheme,
+      hoveredMuscle,
+    };
+  }, [primaryMuscles, secondaryMuscles, isRotating, activeView, skinTheme, hoveredMuscle]);
+
+  const targetCameraPosRef = useRef<THREE.Vector3 | null>(null);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -54,7 +81,6 @@ export function Athlete3DMannequin({
     let frameId = 0;
     let disposed = false;
 
-    // Detect software rendering
     const isSoftwareGl = (() => {
       try {
         const probe = document.createElement('canvas');
@@ -71,7 +97,7 @@ export function Athlete3DMannequin({
     })();
 
     const width = container.clientWidth || 400;
-    const height = container.clientHeight || 420;
+    const height = container.clientHeight || 340;
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -94,424 +120,202 @@ export function Athlete3DMannequin({
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
 
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 40);
-    camera.position.set(0, 0.95, 2.75);
-    cameraRef.current = camera;
+    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 40);
+    camera.position.set(0, 1.05, 2.85);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.78, 0);
+    controls.target.set(0, 0.92, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 1.4;
-    controls.maxDistance = 4.5;
-    controls.maxPolarAngle = Math.PI / 2 + 0.1;
+    controls.minDistance = 1.5;
+    controls.maxDistance = 4.4;
+    controls.maxPolarAngle = Math.PI / 2 + 0.06;
     controls.minPolarAngle = Math.PI / 6;
-    controlsRef.current = controls;
+    controls.update();
 
     let isUserInteracting = false;
     controls.addEventListener('start', () => {
       isUserInteracting = true;
+      targetCameraPosRef.current = null;
     });
     controls.addEventListener('end', () => {
       isUserInteracting = false;
     });
 
-    // Lights: Balanced 3-point setup to prevent blowing out orange into pale yellow
-    const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x090a0f, 0.75);
+    // Balanced 3-Point Studio Lighting
+    const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x090a0f, 0.85);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffedd5, 1.4);
-    keyLight.position.set(2.0, 3.2, 2.4);
+    const keyLight = new THREE.DirectionalLight(0xffedd5, 1.85);
+    keyLight.position.set(2.2, 3.6, 2.6);
     scene.add(keyLight);
 
-    const rimLight = new THREE.SpotLight(0xf97316, 2.8, 10, Math.PI / 3, 0.45, 1.2);
-    rimLight.position.set(-2, 2.5, -2);
+    const rimLight = new THREE.SpotLight(0xf97316, 3.0, 10, Math.PI / 3, 0.45, 1.2);
+    rimLight.position.set(-2.0, 2.5, -2.0);
     scene.add(rimLight);
 
-    const blueFill = new THREE.DirectionalLight(0x38bdf8, 0.55);
-    blueFill.position.set(-2, 0.5, 1.8);
+    const blueFill = new THREE.DirectionalLight(0x38bdf8, 0.6);
+    blueFill.position.set(-2.2, 0.7, 1.8);
     scene.add(blueFill);
 
-    // Root Group
-    const athleteGroup = new THREE.Group();
-    scene.add(athleteGroup);
+    // Stage Root
+    const athleteStage = new THREE.Group();
+    scene.add(athleteStage);
 
-    // Ground Holographic Concentric Scan Ring Pedestal
-    const ringGeo = new THREE.RingGeometry(0.36, 0.44, 36);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xf97316,
-      transparent: true,
-      opacity: 0.4,
-      side: THREE.DoubleSide,
-    });
-    const floorRing = new THREE.Mesh(ringGeo, ringMat);
+    // Holographic Biometric Scan Rings
+    const floorRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.46, 0.52, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xf97316,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+      })
+    );
     floorRing.rotation.x = -Math.PI / 2;
-    floorRing.position.set(0, 0, 0);
-    athleteGroup.add(floorRing);
+    athleteStage.add(floorRing);
 
-    const innerRingGeo = new THREE.RingGeometry(0.18, 0.22, 36);
-    const innerRingMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.3,
-      side: THREE.DoubleSide,
-    });
-    const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
+    const innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.27, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.3,
+        side: THREE.DoubleSide,
+      })
+    );
     innerRing.rotation.x = -Math.PI / 2;
-    innerRing.position.set(0, 0.002, 0);
-    athleteGroup.add(innerRing);
+    innerRing.position.y = 0.002;
+    athleteStage.add(innerRing);
 
-    // === REALISTIC HUMAN ATHLETE MATERIALS ===
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xc89675, // Warm athletic human skin tone
-      roughness: 0.62,
-      metalness: 0.04,
-    });
-
-    const hairMat = new THREE.MeshStandardMaterial({
-      color: 0x1c1917, // Natural black/dark espresso hair
-      roughness: 0.92,
-      metalness: 0.05,
-    });
-
-    const headbandMat = new THREE.MeshStandardMaterial({
-      color: 0xff3b1f, // Energetic crimson/orange athletic headband
-      roughness: 0.5,
-      metalness: 0.2,
-    });
-
-    const apparelMat = new THREE.MeshStandardMaterial({
-      color: 0x18191f, // Pro athletic compression fabric
-      roughness: 0.85,
-      metalness: 0.08,
-    });
-
-    const stripeMat = new THREE.MeshStandardMaterial({
-      color: 0xff4500, // Neon athletic piping/accent
-      roughness: 0.4,
-      metalness: 0.3,
-    });
-
-    const soleMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc, // High-performance foam midsole
-      roughness: 0.35,
-      metalness: 0.1,
-    });
-
-    const outsoleMat = new THREE.MeshStandardMaterial({
-      color: 0x0f1013, // Durable rubber grip outsole
-      roughness: 0.9,
-      metalness: 0.1,
-    });
-
-    const activeMat = new THREE.MeshStandardMaterial({
-      color: 0xea580c,
-      emissive: 0xc2410c,
-      emissiveIntensity: 0.35,
-      roughness: 0.40,
-      metalness: 0.15,
-    });
-
-    const secondaryMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706,
-      emissive: 0xb45309,
-      emissiveIntensity: 0.25,
-      roughness: 0.45,
-      metalness: 0.15,
-    });
-
-    // Helper to pick material based on focus
-    const getMatForGroup = (key: string): THREE.MeshStandardMaterial => {
-      if (primaryMuscles.includes(key as MuscleGroup)) return activeMat;
-      if (secondaryMuscles.includes(key as MuscleGroup)) return secondaryMat;
-      if (key === 'glutes' || key === 'quads' || key === 'hamstrings') return apparelMat;
-      return skinMat;
-    };
-
-    materialsRef.current = {
-      chest: getMatForGroup('chest'),
-      back_lats: getMatForGroup('back_lats'),
-      abs: getMatForGroup('abs'),
-      shoulders: getMatForGroup('shoulders'),
-      biceps: getMatForGroup('biceps'),
-      triceps: getMatForGroup('triceps'),
-      forearms: getMatForGroup('forearms'),
-      quads: getMatForGroup('quads'),
-      hamstrings: getMatForGroup('hamstrings'),
-      calves: getMatForGroup('calves'),
-      glutes: getMatForGroup('glutes'),
-    };
-
-    // === BUILD SCULPTED HUMAN ATHLETE ===
-    // Pelvis & Glutes (wearing compression shorts)
-    const pelvis = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.11, 0.14, 18),
-      materialsRef.current.glutes
-    );
-    pelvis.position.set(0, 0.72, 0);
-    athleteGroup.add(pelvis);
-
-    const waistband = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.025, 18), apparelMat);
-    waistband.position.set(0, 0.785, 0);
-    athleteGroup.add(waistband);
-
-    const waistStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.143, 0.143, 0.007, 18), stripeMat);
-    waistStripe.position.set(0, 0.785, 0);
-    athleteGroup.add(waistStripe);
-
-    // Spine & Abdominals
-    const absGroup = new THREE.Group();
-    absGroup.position.set(0, 0.85, 0);
-    athleteGroup.add(absGroup);
-
-    const abBase = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.22, 16), materialsRef.current.abs);
-    absGroup.add(abBase);
-
-    // Contoured 6-pack
-    const abSegGeo = new THREE.BoxGeometry(0.058, 0.046, 0.032);
-    [-0.036, 0.036].forEach((xOff) => {
-      [-0.06, 0.005, 0.07].forEach((yOff) => {
-        const seg = new THREE.Mesh(abSegGeo, materialsRef.current.abs);
-        seg.position.set(xOff, yOff, 0.082);
-        absGroup.add(seg);
-      });
-    });
-
-    // External Obliques
-    [-1, 1].forEach((side) => {
-      const obliqueGeo = new THREE.CapsuleGeometry(0.018, 0.12, 4, 8);
-      const oblique = new THREE.Mesh(obliqueGeo, materialsRef.current.abs);
-      oblique.position.set(side * 0.10, -0.01, 0.035);
-      oblique.rotation.z = side * 0.25;
-      absGroup.add(oblique);
-    });
-
-    // V-Taper Back Lats
-    const lats = new THREE.Mesh(
-      new THREE.ConeGeometry(0.24, 0.38, 18),
-      materialsRef.current.back_lats
-    );
-    lats.rotation.x = Math.PI;
-    lats.position.set(0, 1.05, -0.04);
-    lats.scale.set(1.2, 1.0, 0.58);
-    athleteGroup.add(lats);
-
-    // Trapezius Collar
-    const trapGeo = new THREE.CylinderGeometry(0.08, 0.20, 0.07, 18);
-    const trap = new THREE.Mesh(trapGeo, materialsRef.current.back_lats);
-    trap.position.set(0, 1.20, -0.015);
-    athleteGroup.add(trap);
-
-    // Chest Pectorals
-    const chestGroup = new THREE.Group();
-    chestGroup.position.set(0, 1.06, 0.04);
-    athleteGroup.add(chestGroup);
-
-    const pecGeo = new THREE.CapsuleGeometry(0.072, 0.11, 8, 16);
-    const leftPec = new THREE.Mesh(pecGeo, materialsRef.current.chest);
-    leftPec.rotation.z = 0.22;
-    leftPec.rotation.y = 0.16;
-    leftPec.position.set(-0.082, 0, 0.03);
-    chestGroup.add(leftPec);
-
-    const rightPec = new THREE.Mesh(pecGeo, materialsRef.current.chest);
-    rightPec.rotation.z = -0.22;
-    rightPec.rotation.y = -0.16;
-    rightPec.position.set(0.082, 0, 0.03);
-    chestGroup.add(rightPec);
-
-    // Human Neck
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.056, 0.085, 16), skinMat);
-    neck.position.set(0, 1.25, 0);
-    athleteGroup.add(neck);
-
-    // Human Head, Face, Hair, and Headband
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 1.34, 0.01);
-    athleteGroup.add(headGroup);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 24, 24), skinMat);
-    head.scale.set(0.88, 1.15, 1.02);
-    headGroup.add(head);
-
-    // Jaw & Chin
-    const chin = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.042, 0.052), skinMat);
-    chin.position.set(0, -0.062, 0.048);
-    headGroup.add(chin);
-
-    // Nose
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.036, 8), skinMat);
-    nose.rotation.x = Math.PI / 2 + 0.1;
-    nose.position.set(0, -0.008, 0.096);
-    headGroup.add(nose);
-
-    // Ears
-    [-1, 1].forEach((side) => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), skinMat);
-      ear.scale.set(0.4, 1.25, 0.85);
-      ear.position.set(side * 0.086, 0.005, -0.01);
-      headGroup.add(ear);
-    });
-
-    // Hair Fade
-    const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.097, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      hairMat
-    );
-    hair.scale.set(0.90, 1.14, 1.04);
-    hair.position.set(0, 0.012, -0.005);
-    headGroup.add(hair);
-
-    // Athletic Headband
-    const headband = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.096, 0.096, 0.03, 26, 1, true),
-      headbandMat
-    );
-    headband.position.set(0, 0.028, 0.008);
-    headGroup.add(headband);
-
-    // Brow line
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.01, 0.016), hairMat);
-    brow.position.set(0, 0.014, 0.091);
-    headGroup.add(brow);
-
-    // Arms & Articulated Hands
-    function createArm(side: -1 | 1) {
-      const armGroup = new THREE.Group();
-      armGroup.position.set(side * 0.23, 1.12, 0);
-      athleteGroup.add(armGroup);
-
-      const delt = new THREE.Mesh(new THREE.SphereGeometry(0.076, 18, 18), materialsRef.current.shoulders);
-      delt.scale.set(0.95, 1.18, 0.95);
-      armGroup.add(delt);
-
-      const bicep = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.16, 8, 14), materialsRef.current.biceps);
-      bicep.position.set(0, -0.13, 0.02);
-      armGroup.add(bicep);
-
-      const tricep = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.16, 8, 14), materialsRef.current.triceps);
-      tricep.position.set(0, -0.13, -0.02);
-      armGroup.add(tricep);
-
-      const elbow = new THREE.Group();
-      elbow.position.set(0, -0.25, 0);
-      armGroup.add(elbow);
-
-      const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), skinMat);
-      elbow.add(elbowJoint);
-
-      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.18, 8, 14), materialsRef.current.forearms);
-      forearm.position.set(0, -0.11, 0);
-      elbow.add(forearm);
-
-      // Wristband
-      const wristband = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.032, 16), apparelMat);
-      wristband.position.set(0, -0.19, 0);
-      elbow.add(wristband);
-
-      const wristStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.0425, 0.0425, 0.007, 16), stripeMat);
-      wristStripe.position.set(0, -0.19, 0);
-      elbow.add(wristStripe);
-
-      // Hand with Palm, Thumb & Fingers
-      const handGroup = new THREE.Group();
-      handGroup.position.set(0, -0.22, 0);
-      elbow.add(handGroup);
-
-      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.026, 0.06), skinMat);
-      palm.position.set(0, -0.015, 0.015);
-      handGroup.add(palm);
-
-      const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.022, 6, 8), skinMat);
-      thumb.position.set(-side * 0.03, -0.015, 0.02);
-      thumb.rotation.z = -side * 0.45;
-      handGroup.add(thumb);
-
-      const fingerGeo = new THREE.CapsuleGeometry(0.008, 0.032, 6, 8);
-      [-0.016, -0.005, 0.005, 0.016].forEach((xOff, fIdx) => {
-        const finger = new THREE.Mesh(fingerGeo, skinMat);
-        finger.position.set(xOff, -0.015, 0.05 + (fIdx === 1 || fIdx === 2 ? 0.004 : 0));
-        finger.rotation.x = 0.2;
-        handGroup.add(finger);
-      });
+    // Soft radial contact shadow
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = 128;
+    shadowCanvas.height = 128;
+    const sCtx = shadowCanvas.getContext('2d');
+    if (sCtx) {
+      const g = sCtx.createRadialGradient(64, 64, 6, 64, 64, 58);
+      g.addColorStop(0, 'rgba(0,0,0,0.42)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      sCtx.fillStyle = g;
+      sCtx.fillRect(0, 0, 128, 128);
     }
-    createArm(-1);
-    createArm(1);
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.1, 1.1),
+      new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(shadowCanvas),
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = 0.003;
+    athleteStage.add(shadowPlane);
 
-    // Legs & Running Shoes
-    function createLeg(side: -1 | 1) {
-      const legGroup = new THREE.Group();
-      legGroup.position.set(side * 0.1, 0.68, 0);
-      athleteGroup.add(legGroup);
+    // Load Real 53-Bone Anatomical Athlete Rig (/models/athlete.glb)
+    let activeRig: HumanoidRig | null = null;
+    let lastTheme: CharacterSkinTheme = propsRef.current.skinTheme;
 
-      const quad = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.26, 8, 14), materialsRef.current.quads);
-      quad.position.set(0, -0.19, 0.02);
-      legGroup.add(quad);
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
+      '/models/athlete.glb',
+      (gltf) => {
+        if (disposed) return;
+        const rig = buildHumanoidRig(gltf.scene, {
+          theme: propsRef.current.skinTheme,
+          castShadow: false,
+          attachProps: false,
+          targetHeight: 1.76,
+        });
+        if (rig) {
+          activeRig = rig;
+          athleteStage.add(rig.modelRoot);
+        }
+      },
+      undefined,
+      () => {}
+    );
 
-      // Shorts Hem
-      const shortsHem = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.022, 16), apparelMat);
-      shortsHem.position.set(0, -0.15, 0.02);
-      legGroup.add(shortsHem);
+    // Interactive Raycasting for 3D Anatomical Muscle Hover Inspection
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2(-99, -99);
+    let pointerDirty = false;
 
-      const ham = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.26, 8, 14), materialsRef.current.hamstrings);
-      ham.position.set(0, -0.19, -0.02);
-      legGroup.add(ham);
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      pointerNdc.y = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+      pointerDirty = true;
+    };
+    const onPointerLeave = () => {
+      pointerDirty = false;
+      setHoveredMuscle(null);
+    };
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
 
-      // Patella
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), skinMat);
-      knee.position.set(0, -0.38, 0.012);
-      legGroup.add(knee);
-
-      const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.26, 8, 14), materialsRef.current.calves);
-      calf.position.set(0, -0.56, -0.01);
-      legGroup.add(calf);
-
-      // Socks
-      const sockMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.05, 0.052, 0.05, 16),
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 })
-      );
-      sockMesh.position.set(0, -0.67, 0.005);
-      legGroup.add(sockMesh);
-
-      // High-End Running Sneaker
-      const shoeGroup = new THREE.Group();
-      shoeGroup.position.set(0, -0.71, 0.05);
-      legGroup.add(shoeGroup);
-
-      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.13, 8, 14), apparelMat);
-      upper.rotation.x = Math.PI / 2;
-      upper.scale.set(0.88, 1.1, 0.72);
-      shoeGroup.add(upper);
-
-      const shoeStripe = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.01, 0.15), stripeMat);
-      shoeStripe.position.set(0, 0.014, 0.02);
-      shoeGroup.add(shoeStripe);
-
-      const midsole = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.028, 0.22), soleMat);
-      midsole.position.set(0, -0.024, 0.015);
-      shoeGroup.add(midsole);
-
-      const outsole = new THREE.Mesh(new THREE.BoxGeometry(0.091, 0.014, 0.23), outsoleMat);
-      outsole.position.set(0, -0.042, 0.015);
-      shoeGroup.add(outsole);
-    }
-    createLeg(-1);
-    createLeg(1);
-
-    // Subtle breathing & idle oscillation
-    let clock = new THREE.Clock();
+    const clock = new THREE.Clock();
+    let raycastFrameSkip = 0;
 
     const animate = () => {
+      if (disposed) return;
       frameId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.getElapsedTime();
+      const cur = propsRef.current;
 
-      // Gentle chest rise & fall
-      chestGroup.scale.set(1 + Math.sin(elapsed * 2.2) * 0.02, 1 + Math.sin(elapsed * 2.2) * 0.015, 1);
+      // Smooth damped camera preset transitions
+      if (targetCameraPosRef.current && !isUserInteracting) {
+        camera.position.lerp(targetCameraPosRef.current, 1 - Math.exp(-7 * dt));
+        if (camera.position.distanceTo(targetCameraPosRef.current) < 0.02) {
+          targetCameraPosRef.current = null;
+        }
+      }
 
-      // Auto rotation if enabled
-      if (isRotating && !isUserInteracting) {
-        athleteGroup.rotation.y = Math.sin(elapsed * 0.5) * 0.35;
+      if (cur.isRotating && !isUserInteracting && !targetCameraPosRef.current) {
+        athleteStage.rotation.y = Math.sin(elapsed * 0.55) * 0.42;
+      } else if (!cur.isRotating) {
+        athleteStage.rotation.y += (0 - athleteStage.rotation.y) * (1 - Math.exp(-7 * dt));
+      }
+
+      if (activeRig) {
+        if (cur.skinTheme !== lastTheme) {
+          lastTheme = cur.skinTheme;
+          applyThemeToReactiveMaterials(activeRig.reactiveMaterials, lastTheme);
+        }
+
+        const poseRes = applyHumanoidRigPose(activeRig, {
+          clip: 'idle',
+          time: elapsed * 0.55,
+        });
+
+        // Throttled raycast for smooth 60fps muscle hover detection
+        raycastFrameSkip = (raycastFrameSkip + 1) % 3;
+        if (pointerDirty && raycastFrameSkip === 0) {
+          pointerDirty = false;
+          raycaster.setFromCamera(pointerNdc, camera);
+          const meshes = Array.from(activeRig.meshMaterialMuscles.keys());
+          const hits = raycaster.intersectObjects(meshes, false);
+          if (hits.length > 0) {
+            const hit = hits[0];
+            const slots = activeRig.meshMaterialMuscles.get(hit.object as THREE.Mesh);
+            const matIdx = hit.face?.materialIndex ?? 0;
+            const foundMuscle = slots?.[matIdx] ?? null;
+            setHoveredMuscle((prev) => (prev === foundMuscle ? prev : foundMuscle));
+          } else {
+            setHoveredMuscle((prev) => (prev === null ? prev : null));
+          }
+        }
+
+        updateReactiveMuscleMaterials(activeRig.reactiveMaterials, {
+          dt,
+          simTime: elapsed,
+          contraction: poseRes.contraction,
+          primaryMuscles: cur.primaryMuscles,
+          secondaryMuscles: cur.secondaryMuscles,
+          hoveredMuscle: cur.hoveredMuscle,
+          theme: cur.skinTheme,
+        });
       }
 
       controls.update();
@@ -523,43 +327,46 @@ export function Athlete3DMannequin({
     const handleResize = () => {
       if (!container || disposed) return;
       const w = container.clientWidth || 400;
-      const h = container.clientHeight || 420;
+      const h = container.clientHeight || 340;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
-
     window.addEventListener('resize', handleResize);
 
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('resize', handleResize);
+      controls.dispose();
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [primaryMuscles, secondaryMuscles, isRotating]);
+  }, []);
 
-  // Set camera angle preset
   const setViewPreset = (view: 'front' | 'back' | 'side') => {
     setActiveView(view);
     setIsRotating(false);
-    const camera = cameraRef.current;
-    const controls = controlsRef.current;
-    if (!camera || !controls) return;
-
     if (view === 'front') {
-      camera.position.set(0, 0.95, 2.75);
+      targetCameraPosRef.current = new THREE.Vector3(0, 1.05, 2.85);
     } else if (view === 'back') {
-      camera.position.set(0, 0.95, -2.75);
-    } else if (view === 'side') {
-      camera.position.set(2.65, 0.95, 0);
+      targetCameraPosRef.current = new THREE.Vector3(0, 1.05, -2.85);
+    } else {
+      targetCameraPosRef.current = new THREE.Vector3(2.75, 1.05, 0.15);
     }
-    controls.target.set(0, 0.78, 0);
-    controls.update();
   };
+
+  const hoveredRole = hoveredMuscle
+    ? primaryMuscles.includes(hoveredMuscle)
+      ? 'Otot Primer Hari Ini'
+      : secondaryMuscles.includes(hoveredMuscle)
+        ? 'Otot Sekunder / Stabilisator'
+        : 'Fase Pemulihan'
+    : null;
 
   return (
     <div className="relative rounded-2xl bg-white dark:bg-[#161618] border border-[#E5E7EB] dark:border-[#27272A] p-5 shadow-card overflow-hidden flex flex-col justify-between">
@@ -569,14 +376,15 @@ export function Athlete3DMannequin({
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="text-xs font-semibold tracking-wider uppercase text-neutral-500 dark:text-neutral-400">
-              Kesiapan Biomekanik 3D
+              Kesiapan Biomekanik 3D (53-Bone Rig)
             </span>
           </div>
           <h3 className="text-base font-bold text-[#111111] dark:text-white mt-1">
             {dayName} · {splitTitle}
           </h3>
           <p className="text-xs text-[#6B7280] dark:text-neutral-400 mt-0.5">
-            Target aktivasi: {primaryMuscles.map((m) => MUSCLE_NAMES_ID[m]?.split(' ')[0] || m).join(', ')}
+            Target aktivasi:{' '}
+            {primaryMuscles.map((m) => MUSCLE_NAMES_ID[m]?.split(' ')[0] || m).join(', ')}
           </p>
         </div>
 
@@ -598,13 +406,14 @@ export function Athlete3DMannequin({
       <div className="relative my-2 w-full h-[320px] flex items-center justify-center">
         <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
-        {/* Controls Overlay (View Angle Buttons) */}
+        {/* View Angle & Skin Theme Controls */}
         <div className="absolute top-2 right-2 flex items-center gap-1 bg-white/90 dark:bg-black/60 backdrop-blur-md p-1 rounded-xl border border-neutral-200 dark:border-white/10 z-10 shadow-xs">
           {(['front', 'back', 'side'] as const).map((view) => (
             <button
               key={view}
+              type="button"
               onClick={() => setViewPreset(view)}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg capitalize transition-colors ${
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg capitalize transition-colors cursor-pointer ${
                 activeView === view
                   ? 'bg-[#EA580C] text-white shadow-xs'
                   : 'text-neutral-600 dark:text-white/70 hover:text-black dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-white/10'
@@ -614,20 +423,45 @@ export function Athlete3DMannequin({
             </button>
           ))}
           <button
+            type="button"
             onClick={() => setIsRotating(!isRotating)}
             title="Toggle Rotasi Otomatis"
-            className={`p-1.5 text-xs rounded-lg transition-colors ${
-              isRotating ? 'text-[#EA580C]' : 'text-neutral-500 dark:text-white/60 hover:text-black dark:hover:text-white'
+            className={`p-1.5 text-xs rounded-lg transition-colors cursor-pointer ${
+              isRotating
+                ? 'text-[#EA580C]'
+                : 'text-neutral-500 dark:text-white/60 hover:text-black dark:hover:text-white'
             }`}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
+          <button
+            type="button"
+            onClick={() =>
+              setSkinTheme((prev) =>
+                prev === 'athletic_warm' ? 'cyber_obsidian' : 'athletic_warm'
+              )
+            }
+            title="Ganti Tema Kulit / Cyber Anatomi"
+            className="p-1.5 text-xs rounded-lg text-neutral-500 dark:text-white/70 hover:text-[#EA580C] transition-colors cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+          </button>
         </div>
 
-        {/* Floating Indicator */}
-        <div className="absolute bottom-2 left-2 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/90 dark:bg-black/60 backdrop-blur-md border border-neutral-200 dark:border-white/10 text-[11px] text-neutral-700 dark:text-white/90 pointer-events-none shadow-xs font-medium">
-          <span className="w-2 h-2 rounded-full bg-[#EA580C] animate-pulse" />
-          <span>Sorotan Oranye = Otot Primer Hari Ini</span>
+        {/* Live Interactive Muscle Hover Inspector OR Default Legend */}
+        <div className="absolute bottom-2 left-2 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/90 dark:bg-black/65 backdrop-blur-md border border-neutral-200 dark:border-white/10 text-[11px] text-neutral-700 dark:text-white/90 pointer-events-none shadow-xs font-medium">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              hoveredMuscle ? 'bg-amber-400' : 'bg-[#EA580C] animate-pulse'
+            }`}
+          />
+          {hoveredMuscle ? (
+            <span>
+              <strong>{MUSCLE_NAMES_ID[hoveredMuscle]}</strong> · {hoveredRole}
+            </span>
+          ) : (
+            <span>Arahkan kursor ke otot 3D · Oranye = Otot Primer</span>
+          )}
         </div>
       </div>
 

@@ -1,23 +1,35 @@
 {
-  "model": "/models/trainer.glb",
+  "model": "/models/athlete.glb",
   "glbPlaced": true,
-  "fallback": "procedural-12-part-mannequin",
+  "fallback": "procedural-humanoid-ik-rig",
   "modelsAvailable": [
-    { "id": "avatar_human", "name": "Karakter Manusia Realistis", "url": "/models/trainer.glb" },
-    { "id": "athlete", "name": "Karakter Atlet Gym Pro", "url": "/models/athlete.glb" }
+    {
+      "id": "athlete",
+      "name": "Atlet Anatomi Pro (53-Bone IK Rig)",
+      "url": "/models/athlete.glb"
+    },
+    {
+      "id": "avatar_human",
+      "name": "Trainer Manusia HD (84-Bone Rig)",
+      "url": "/models/trainer.glb"
+    }
   ],
   "meshes": [
-    "Mesh_Chest",
-    "Mesh_BackLats",
-    "Mesh_Shoulders",
-    "Mesh_Biceps",
-    "Mesh_Triceps",
-    "Mesh_Abs",
-    "Mesh_Glutes",
-    "Mesh_Quads",
-    "Mesh_Hamstrings",
-    "Mesh_Calves",
-    "Mesh_Forearms"
+    "M_Muscle_chest",
+    "M_Muscle_lats",
+    "M_Muscle_upperBack",
+    "M_Muscle_lowerBack",
+    "M_Muscle_frontDelts",
+    "M_Muscle_sideDelts",
+    "M_Muscle_rearDelts",
+    "M_Muscle_biceps",
+    "M_Muscle_triceps",
+    "M_Muscle_Abs",
+    "M_Muscle_glutes",
+    "M_Muscle_quads",
+    "M_Muscle_hamstrings",
+    "M_Muscle_calves",
+    "M_Muscle_forearms"
   ],
   "clips": [
     "idle",

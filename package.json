@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "clean": "next clean",
     "inspect:model": "node scripts/inspect-model.mjs",
-    "test": "tsx --test lib/gps.test.ts"
+    "test": "tsx --test lib/gps.test.ts lib/characterRig.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
